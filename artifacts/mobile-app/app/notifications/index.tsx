@@ -1,139 +1,185 @@
-import React, { useState } from "react";
+import React from "react";
 import {
-  FlatList,
-  Image,
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+  FlatList, Image, Platform, StyleSheet, Text,
+  TouchableOpacity, View, ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
+import { useNotifications, AppNotification } from "@/contexts/NotificationsContext";
 
-const MOCK_NOTIFS = [
-  { id: "1", type: "match", title: "تطابق جديد! 🎉", body: "أنت وسارة متطابقان الآن", isRead: false, createdAt: new Date(Date.now() - 3600000), photo: "https://picsum.photos/40?random=11" },
-  { id: "2", type: "like", title: "إعجاب جديد ❤️", body: "نور أعجبت بك", isRead: false, createdAt: new Date(Date.now() - 7200000), photo: "https://picsum.photos/40?random=22" },
-  { id: "3", type: "gift", title: "هدية جديدة 🎁", body: "ريم أرسلت لك هدية", isRead: true, createdAt: new Date(Date.now() - 86400000), photo: "https://picsum.photos/40?random=33" },
-  { id: "4", type: "message", title: "رسالة جديدة 💬", body: "سارة: مرحباً كيف حالك؟", isRead: true, createdAt: new Date(Date.now() - 172800000), photo: "https://picsum.photos/40?random=11" },
-  { id: "5", type: "visitor", title: "زيارة جديدة 👀", body: "لمى زارت ملفك الشخصي", isRead: true, createdAt: new Date(Date.now() - 259200000), photo: "https://picsum.photos/40?random=44" },
-];
-
-const ICON_FOR_TYPE: Record<string, string> = {
-  match: "❤️", like: "💕", gift: "🎁", message: "💬", visitor: "👀",
+const ICON_FOR_TYPE: Record<string, { emoji: string; color: string }> = {
+  match: { emoji: "❤️", color: Colors.primary },
+  like: { emoji: "💕", color: "#FF6B9D" },
+  gift: { emoji: "🎁", color: Colors.accent },
+  message: { emoji: "💬", color: "#4ADE80" },
+  visitor: { emoji: "👀", color: "#A78BFA" },
+  system: { emoji: "📢", color: Colors.dark.textSecondary },
 };
 
-function timeAgo(date: Date): string {
-  const diff = Date.now() - date.getTime();
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "الآن";
   if (mins < 60) return `${mins} دقيقة`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours} ساعة`;
-  return `${Math.floor(hours / 24)} يوم`;
+  const days = Math.floor(hours / 24);
+  return `${days} يوم`;
+}
+
+function NotifItem({ item, onPress }: { item: AppNotification; onPress: () => void }) {
+  const icon = ICON_FOR_TYPE[item.type] || ICON_FOR_TYPE.system;
+  return (
+    <TouchableOpacity
+      style={[styles.notifItem, !item.isRead && styles.notifItemUnread]}
+      onPress={onPress}
+      activeOpacity={0.75}
+    >
+      {!item.isRead && (
+        <LinearGradient
+          colors={[Colors.primary + "15", "transparent"]}
+          start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      )}
+
+      {/* Avatar */}
+      <View style={styles.avatarWrap}>
+        {item.fromUserPhoto ? (
+          <Image source={{ uri: item.fromUserPhoto }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarPlaceholder]}>
+            <Feather name="bell" size={20} color={Colors.dark.textSecondary} />
+          </View>
+        )}
+        <View style={[styles.typeBadge, { backgroundColor: Colors.dark.surface }]}>
+          <Text style={{ fontSize: 11 }}>{icon.emoji}</Text>
+        </View>
+      </View>
+
+      {/* Content */}
+      <View style={styles.notifContent}>
+        <Text style={styles.notifTitle}>{item.title}</Text>
+        <Text style={styles.notifBody} numberOfLines={2}>{item.body}</Text>
+        <View style={styles.notifMeta}>
+          {!item.isRead && <View style={styles.unreadDot} />}
+          <Text style={styles.timeText}>{timeAgo(item.createdAt)}</Text>
+        </View>
+      </View>
+
+      {/* Arrow */}
+      <Feather name="chevron-left" size={16} color={Colors.dark.textMuted} />
+    </TouchableOpacity>
+  );
 }
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
-  const [notifs, setNotifs] = useState(MOCK_NOTIFS);
+  const { notifications, unreadCount, isLoading, refresh, markRead, markAllRead } = useNotifications();
   const topInset = Platform.OS === "web" ? 67 : insets.top;
-
-  const markAllRead = () => setNotifs(prev => prev.map(n => ({ ...n, isRead: true })));
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={markAllRead}>
+        <TouchableOpacity
+          onPress={() => markAllRead()}
+          style={[styles.headerAction, unreadCount === 0 && { opacity: 0.4 }]}
+          disabled={unreadCount === 0}
+        >
           <Text style={styles.markAllText}>قراءة الكل</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>الإشعارات 🔔</Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Feather name="arrow-right" size={24} color={Colors.dark.text} />
+        <View style={styles.headerCenter}>
+          <Text style={styles.title}>الإشعارات</Text>
+          {unreadCount > 0 && (
+            <View style={styles.countBadge}>
+              <Text style={styles.countText}>{unreadCount}</Text>
+            </View>
+          )}
+        </View>
+        <TouchableOpacity onPress={() => router.back()} style={styles.headerAction}>
+          <Feather name="arrow-right" size={22} color={Colors.dark.text} />
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={notifs}
-        keyExtractor={n => n.id}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={[styles.notifItem, !item.isRead && styles.notifItemUnread]}
-            onPress={() => setNotifs(prev => prev.map(n => n.id === item.id ? { ...n, isRead: true } : n))}
-            activeOpacity={0.7}
-          >
-            <View style={styles.notifLeft}>
-              <Text style={styles.timeText}>{timeAgo(item.createdAt)}</Text>
-              {!item.isRead && <View style={styles.unreadDot} />}
-            </View>
-            <View style={styles.notifContent}>
-              <Text style={styles.notifTitle}>{item.title}</Text>
-              <Text style={styles.notifBody}>{item.body}</Text>
-            </View>
-            <View style={styles.avatarWrap}>
-              {item.photo && <Image source={{ uri: item.photo }} style={styles.avatar} />}
-              <View style={styles.typeBadge}>
-                <Text style={{ fontSize: 12 }}>{ICON_FOR_TYPE[item.type]}</Text>
+      {isLoading ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+        </View>
+      ) : (
+        <FlatList
+          data={notifications}
+          keyExtractor={n => n.id}
+          onRefresh={refresh}
+          refreshing={isLoading}
+          renderItem={({ item }) => (
+            <NotifItem
+              item={item}
+              onPress={() => markRead(item.id)}
+            />
+          )}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 }}
+          ListEmptyComponent={() => (
+            <View style={styles.empty}>
+              <View style={styles.emptyIconWrap}>
+                <Feather name="bell-off" size={40} color={Colors.dark.textSecondary} />
               </View>
+              <Text style={styles.emptyTitle}>لا إشعارات بعد</Text>
+              <Text style={styles.emptyText}>ستظهر هنا إشعاراتك من المطابقات والرسائل والهدايا</Text>
             </View>
-          </TouchableOpacity>
-        )}
-        contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 }}
-        ListEmptyComponent={() => (
-          <View style={styles.empty}>
-            <Feather name="bell-off" size={48} color={Colors.dark.border} />
-            <Text style={styles.emptyText}>لا إشعارات بعد</Text>
-          </View>
-        )}
-      />
+          )}
+          ListHeaderComponent={
+            notifications.length > 0 ? (
+              <View style={styles.listHeader}>
+                <Text style={styles.listHeaderText}>
+                  {unreadCount > 0 ? `${unreadCount} غير مقروءة` : "كل الإشعارات مقروءة ✓"}
+                </Text>
+              </View>
+            ) : null
+          }
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.dark.background },
-  header: {
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
-  },
+  header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Colors.dark.border },
+  headerCenter: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
+  headerAction: { minWidth: 64 },
   title: { color: Colors.dark.text, fontSize: 20, fontWeight: "800" },
-  markAllText: { color: Colors.primary, fontSize: 14 },
-  notifItem: {
-    flexDirection: "row-reverse",
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
-    gap: 12,
-    alignItems: "center",
-  },
-  notifItemUnread: { backgroundColor: Colors.primary + "08" },
-  avatarWrap: { position: "relative" },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.dark.surfaceAlt },
-  typeBadge: {
-    position: "absolute",
-    bottom: -2,
-    right: -4,
-    backgroundColor: Colors.dark.surface,
-    borderRadius: 12,
-    width: 22,
-    height: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: Colors.dark.background,
-  },
+  markAllText: { color: Colors.primary, fontSize: 14, textAlign: "right" },
+  countBadge: { backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  countText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+
+  loadingWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
+
+  listHeader: { paddingHorizontal: 16, paddingVertical: 10 },
+  listHeaderText: { color: Colors.dark.textSecondary, fontSize: 13, textAlign: "right" },
+
+  notifItem: { flexDirection: "row-reverse", padding: 16, alignItems: "center", gap: 12, overflow: "hidden" },
+  notifItemUnread: {},
+  separator: { height: 1, backgroundColor: Colors.dark.border, marginHorizontal: 16 },
+
+  avatarWrap: { position: "relative", flexShrink: 0 },
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: Colors.dark.surfaceAlt },
+  avatarPlaceholder: { alignItems: "center", justifyContent: "center" },
+  typeBadge: { position: "absolute", bottom: -2, right: -4, borderRadius: 12, width: 22, height: 22, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.dark.background },
+
   notifContent: { flex: 1 },
   notifTitle: { color: Colors.dark.text, fontSize: 14, fontWeight: "700", textAlign: "right", marginBottom: 3 },
-  notifBody: { color: Colors.dark.textSecondary, fontSize: 13, textAlign: "right" },
-  notifLeft: { alignItems: "center", gap: 4 },
+  notifBody: { color: Colors.dark.textSecondary, fontSize: 13, textAlign: "right", lineHeight: 18 },
+  notifMeta: { flexDirection: "row-reverse", alignItems: "center", gap: 6, marginTop: 5 },
   timeText: { color: Colors.dark.textMuted, fontSize: 11 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary },
-  empty: { flex: 1, alignItems: "center", padding: 60, gap: 12 },
-  emptyText: { color: Colors.dark.textSecondary, fontSize: 16 },
+  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.primary },
+
+  empty: { alignItems: "center", padding: 60, gap: 14 },
+  emptyIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.dark.surface, alignItems: "center", justifyContent: "center" },
+  emptyTitle: { color: Colors.dark.text, fontSize: 20, fontWeight: "700" },
+  emptyText: { color: Colors.dark.textSecondary, fontSize: 14, textAlign: "center", lineHeight: 22, paddingHorizontal: 20 },
 });

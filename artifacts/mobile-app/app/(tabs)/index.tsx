@@ -1,142 +1,224 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import {
-  Dimensions,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ActivityIndicator,
+  Animated, Dimensions, FlatList, Image, Modal, Platform,
+  ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, TextInput,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { UserCard } from "@/components/UserCard";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNotifications } from "@/contexts/NotificationsContext";
 
-const { height: SCREEN_HEIGHT } = Dimensions.get("window");
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-const MOCK_USERS = [
-  {
-    id: "1", displayName: "سارة", gender: "female", age: 24, country: "السعودية",
-    bio: "أحب السفر والمغامرات 🌍 باحثة عن تجارب جديدة",
-    photos: ["https://picsum.photos/400/600?random=11"],
-    interests: ["سفر", "موسيقى", "طبخ"],
-    isOnline: true, vipLevel: "gold", isVerified: true,
-  },
-  {
-    id: "2", displayName: "نور", gender: "female", age: 22, country: "الإمارات",
-    bio: "طالبة هندسة 👩‍💻 أحب القراءة والفن",
-    photos: ["https://picsum.photos/400/600?random=22"],
-    interests: ["تقنية", "فن", "قراءة"],
-    isOnline: false, vipLevel: "none", isVerified: false,
-  },
-  {
-    id: "3", displayName: "ريم", gender: "female", age: 26, country: "الكويت",
-    bio: "مصممة جرافيك 🎨 أفكر بالألوان",
-    photos: ["https://picsum.photos/400/600?random=33"],
-    interests: ["تصميم", "رسم", "أنيمي"],
-    isOnline: true, vipLevel: "platinum", isVerified: true,
-  },
-  {
-    id: "4", displayName: "لمى", gender: "female", age: 25, country: "مصر",
-    bio: "دكتورة أسنان 😁 مهتمة بالصحة والجمال",
-    photos: ["https://picsum.photos/400/600?random=44"],
-    interests: ["رياضة", "صحة", "موسيقى"],
-    isOnline: true, vipLevel: "none", isVerified: false,
-  },
-  {
-    id: "5", displayName: "هنادي", gender: "female", age: 23, country: "البحرين",
-    bio: "محبة للطبيعة 🌿 أحب المشي في الطبيعة",
-    photos: ["https://picsum.photos/400/600?random=55"],
-    interests: ["طبيعة", "تصوير", "يوغا"],
-    isOnline: false, vipLevel: "gold", isVerified: true,
-  },
+// ── Mock data ─────────────────────────────────────────────────────────────
+
+const ALL_USERS = [
+  { id: "1", displayName: "سارة", gender: "female", age: 24, country: "السعودية", bio: "أحب السفر والمغامرات 🌍 باحثة عن تجارب جديدة", photos: ["https://picsum.photos/400/600?random=11"], interests: ["سفر", "موسيقى", "طبخ"], isOnline: true, vipLevel: "gold", isVerified: true },
+  { id: "2", displayName: "نور", gender: "female", age: 22, country: "الإمارات", bio: "طالبة هندسة 👩‍💻 أحب القراءة والفن", photos: ["https://picsum.photos/400/600?random=22"], interests: ["تقنية", "فن", "قراءة"], isOnline: false, vipLevel: "none", isVerified: false },
+  { id: "3", displayName: "ريم", gender: "female", age: 26, country: "الكويت", bio: "مصممة جرافيك 🎨 أفكر بالألوان", photos: ["https://picsum.photos/400/600?random=33"], interests: ["تصميم", "رسم", "أنيمي"], isOnline: true, vipLevel: "platinum", isVerified: true },
+  { id: "4", displayName: "لمى", gender: "female", age: 25, country: "مصر", bio: "دكتورة أسنان 😁 مهتمة بالصحة والجمال", photos: ["https://picsum.photos/400/600?random=44"], interests: ["رياضة", "صحة", "موسيقى"], isOnline: true, vipLevel: "none", isVerified: false },
+  { id: "5", displayName: "هنادي", gender: "female", age: 23, country: "البحرين", bio: "محبة للطبيعة 🌿 أحب المشي في الطبيعة", photos: ["https://picsum.photos/400/600?random=55"], interests: ["طبيعة", "تصوير", "يوغا"], isOnline: false, vipLevel: "gold", isVerified: true },
+  { id: "6", displayName: "فارس", gender: "male", age: 28, country: "السعودية", bio: "مبرمج عاشق للتقنية 💻", photos: ["https://picsum.photos/400/600?random=66"], interests: ["تقنية", "ألعاب", "موسيقى"], isOnline: true, vipLevel: "silver", isVerified: true },
+  { id: "7", displayName: "عمر", gender: "male", age: 30, country: "الأردن", bio: "مصور فوتوغرافي 📸 أرى العالم بعدسة مختلفة", photos: ["https://picsum.photos/400/600?random=77"], interests: ["تصوير", "سفر", "فن"], isOnline: true, vipLevel: "none", isVerified: false },
+  { id: "8", displayName: "دانا", gender: "female", age: 21, country: "قطر", bio: "طالبة طب 🏥 أحب مساعدة الآخرين", photos: ["https://picsum.photos/400/600?random=88"], interests: ["طب", "رياضة", "سفر"], isOnline: true, vipLevel: "silver", isVerified: true },
 ];
+
+const ONLINE_USERS = ALL_USERS.filter(u => u.isOnline);
+
+const COUNTRIES = ["الكل", "السعودية", "الإمارات", "الكويت", "مصر", "البحرين", "قطر", "الأردن", "المغرب", "تونس"];
+const INTERESTS_LIST = ["سفر", "موسيقى", "طبخ", "تقنية", "فن", "قراءة", "تصميم", "رياضة", "ألعاب", "تصوير", "طبيعة", "يوغا"];
+
+// ── Filter state ────────────────────────────────────────────────────────────
+
+interface FilterState {
+  gender: "all" | "female" | "male";
+  ageMin: number;
+  ageMax: number;
+  country: string;
+  onlineOnly: boolean;
+  vipOnly: boolean;
+  interests: string[];
+}
+
+const DEFAULT_FILTER: FilterState = {
+  gender: "all", ageMin: 18, ageMax: 50, country: "الكل",
+  onlineOnly: false, vipOnly: false, interests: [],
+};
+
+function applyFilter(users: typeof ALL_USERS, f: FilterState) {
+  return users.filter(u => {
+    if (f.gender !== "all" && u.gender !== f.gender) return false;
+    if (u.age && (u.age < f.ageMin || u.age > f.ageMax)) return false;
+    if (f.country !== "الكل" && u.country !== f.country) return false;
+    if (f.onlineOnly && !u.isOnline) return false;
+    if (f.vipOnly && u.vipLevel === "none") return false;
+    if (f.interests.length > 0 && !f.interests.some(i => u.interests.includes(i))) return false;
+    return true;
+  });
+}
+
+// ── Main component ──────────────────────────────────────────────────────────
 
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [users, setUsers] = useState(MOCK_USERS);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [filter, setFilter] = useState<"all" | "female" | "male">("all");
-  const [showMatch, setShowMatch] = useState<string | null>(null);
+  const { unreadCount } = useNotifications();
 
-  const visibleUsers = users.filter(u =>
-    filter === "all" || u.gender === filter
-  );
+  const [allUsers, setAllUsers] = useState(ALL_USERS);
+  const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER);
+  const [pendingFilter, setPendingFilter] = useState<FilterState>(DEFAULT_FILTER);
+  const [showFilter, setShowFilter] = useState(false);
+  const [showMatch, setShowMatch] = useState<{ name: string; photo: string } | null>(null);
+  const matchAnim = useRef(new Animated.Value(0)).current;
 
-  const handleLike = () => {
+  const visibleUsers = applyFilter(allUsers, filter);
+
+  const handleLike = useCallback(() => {
+    const liked = visibleUsers[0];
+    if (!liked) return;
     if (Math.random() > 0.5) {
-      setShowMatch(visibleUsers[0]?.id || null);
-      setTimeout(() => setShowMatch(null), 2500);
+      setShowMatch({ name: liked.displayName, photo: liked.photos[0] });
+      Animated.spring(matchAnim, { toValue: 1, useNativeDriver: true }).start();
+      setTimeout(() => {
+        Animated.spring(matchAnim, { toValue: 0, useNativeDriver: true }).start(() => setShowMatch(null));
+      }, 2800);
     }
-    setUsers(prev => prev.slice(1));
-  };
+    setAllUsers(prev => prev.filter(u => u.id !== liked.id));
+  }, [visibleUsers]);
 
-  const handlePass = () => setUsers(prev => prev.slice(1));
-  const handleSuperLike = () => {
-    setUsers(prev => prev.slice(1));
-  };
+  const handlePass = useCallback(() => {
+    const passed = visibleUsers[0];
+    if (passed) setAllUsers(prev => prev.filter(u => u.id !== passed.id));
+  }, [visibleUsers]);
+
+  const handleSuperLike = useCallback(() => {
+    const target = visibleUsers[0];
+    if (target) setAllUsers(prev => prev.filter(u => u.id !== target.id));
+  }, [visibleUsers]);
+
+  const activeFiltersCount = [
+    filter.gender !== "all",
+    filter.ageMin !== 18 || filter.ageMax !== 50,
+    filter.country !== "الكل",
+    filter.onlineOnly,
+    filter.vipOnly,
+    filter.interests.length > 0,
+  ].filter(Boolean).length;
 
   const topInset = Platform.OS === "web" ? 67 : insets.top;
 
   return (
     <View style={[styles.container, { paddingTop: topInset }]}>
-      {/* Header */}
+
+      {/* ── Header ─────────────────────────────────────────────────────── */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.push("/filters" as any)}>
-          <Feather name="sliders" size={24} color={Colors.dark.text} />
+        {/* Filter button */}
+        <TouchableOpacity onPress={() => { setPendingFilter(filter); setShowFilter(true); }} style={styles.headerBtn}>
+          <Feather name="sliders" size={20} color={activeFiltersCount > 0 ? Colors.primary : Colors.dark.text} />
+          {activeFiltersCount > 0 && (
+            <View style={styles.filterBadge}>
+              <Text style={styles.filterBadgeText}>{activeFiltersCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
+
+        {/* Logo */}
         <View style={styles.logoWrap}>
-          <Text style={styles.logoText}>💫 نجيك</Text>
+          <LinearGradient colors={[Colors.primary, Colors.secondary]} style={styles.logoBg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+            <Text style={styles.logoStar}>💫</Text>
+          </LinearGradient>
+          <Text style={styles.logoText}>نجيك</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push("/notifications" as any)}>
-          <Feather name="bell" size={24} color={Colors.dark.text} />
+
+        {/* Notifications */}
+        <TouchableOpacity onPress={() => router.push("/notifications" as any)} style={styles.headerBtn}>
+          <Feather name="bell" size={20} color={Colors.dark.text} />
+          {unreadCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* Filter tabs */}
-      <View style={styles.filters}>
-        {(["all", "female", "male"] as const).map(f => (
+      {/* ── Online users strip ─────────────────────────────────────────── */}
+      <ScrollView
+        horizontal showsHorizontalScrollIndicator={false}
+        style={styles.onlineStrip}
+        contentContainerStyle={styles.onlineStripContent}
+      >
+        {ONLINE_USERS.map(u => (
           <TouchableOpacity
-            key={f}
-            style={[styles.filterTab, filter === f && styles.filterTabActive]}
-            onPress={() => setFilter(f)}
+            key={u.id}
+            style={styles.onlineItem}
+            onPress={() => router.push(`/user/${u.id}` as any)}
           >
-            <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>
-              {f === "all" ? "الكل" : f === "female" ? "بنات" : "شباب"}
-            </Text>
+            <View style={styles.onlineAvatarWrap}>
+              <Image source={{ uri: u.photos[0] }} style={styles.onlineAvatar} />
+              <LinearGradient
+                colors={[Colors.primary, Colors.secondary]}
+                style={styles.onlineBorder}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              />
+              <View style={styles.onlineDot} />
+            </View>
+            <Text style={styles.onlineName} numberOfLines={1}>{u.displayName}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
 
-      {/* Cards */}
+      {/* ── Active filter pills ────────────────────────────────────────── */}
+      {activeFiltersCount > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.activePills} contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}>
+          {filter.gender !== "all" && (
+            <ActivePill label={filter.gender === "female" ? "بنات" : "شباب"} onRemove={() => setFilter(f => ({ ...f, gender: "all" }))} />
+          )}
+          {filter.country !== "الكل" && (
+            <ActivePill label={filter.country} onRemove={() => setFilter(f => ({ ...f, country: "الكل" }))} />
+          )}
+          {filter.onlineOnly && <ActivePill label="متصل الآن" onRemove={() => setFilter(f => ({ ...f, onlineOnly: false }))} />}
+          {filter.vipOnly && <ActivePill label="VIP فقط" onRemove={() => setFilter(f => ({ ...f, vipOnly: false }))} />}
+          {filter.interests.map(i => (
+            <ActivePill key={i} label={i} onRemove={() => setFilter(f => ({ ...f, interests: f.interests.filter(x => x !== i) }))} />
+          ))}
+          <TouchableOpacity onPress={() => setFilter(DEFAULT_FILTER)} style={styles.clearAllPill}>
+            <Text style={styles.clearAllText}>مسح الكل</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
+
+      {/* ── Card stack ────────────────────────────────────────────────── */}
       <View style={styles.cardStack}>
         {visibleUsers.length === 0 ? (
           <View style={styles.emptyState}>
-            <Feather name="heart" size={64} color={Colors.dark.border} />
+            <LinearGradient colors={["rgba(255,78,141,0.15)", "transparent"]} style={styles.emptyGradient}>
+              <Feather name="heart" size={64} color={Colors.primary} style={{ opacity: 0.5 }} />
+            </LinearGradient>
             <Text style={styles.emptyTitle}>لا مزيد من المستخدمين</Text>
-            <Text style={styles.emptyText}>تعال مرة أخرى لاحقاً</Text>
+            <Text style={styles.emptyText}>
+              {activeFiltersCount > 0 ? "جرب تعديل الفلتر لرؤية المزيد" : "تعال مرة أخرى لاحقاً"}
+            </Text>
             <TouchableOpacity
               style={styles.refreshBtn}
-              onPress={() => setUsers(MOCK_USERS)}
+              onPress={() => { setAllUsers(ALL_USERS); setFilter(DEFAULT_FILTER); }}
             >
-              <Text style={styles.refreshBtnText}>تحديث</Text>
+              <LinearGradient colors={[Colors.primary, Colors.secondary]} style={styles.refreshBtnGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+                <Feather name="refresh-cw" size={16} color="#fff" />
+                <Text style={styles.refreshBtnText}>إعادة التشغيل</Text>
+              </LinearGradient>
             </TouchableOpacity>
           </View>
         ) : (
           <>
             {visibleUsers.slice(0, 3).map((u, i) => (
               <UserCard
-                key={u.id}
-                user={u}
-                isFirst={i === 0}
-                onLike={handleLike}
-                onPass={handlePass}
-                onSuperLike={handleSuperLike}
+                key={u.id} user={u} isFirst={i === 0}
+                onLike={handleLike} onPass={handlePass} onSuperLike={handleSuperLike}
                 onPress={() => router.push(`/user/${u.id}` as any)}
               />
             )).reverse()}
@@ -144,81 +226,314 @@ export default function DiscoverScreen() {
         )}
       </View>
 
-      {/* Match popup */}
+      {/* ── Match popup ────────────────────────────────────────────────── */}
       {showMatch && (
-        <View style={styles.matchPopup}>
-          <Text style={styles.matchEmoji}>🎉</Text>
-          <Text style={styles.matchTitle}>تطابق!</Text>
-          <Text style={styles.matchText}>أنتما الآن متطابقان، ابدأ المحادثة</Text>
-        </View>
+        <Animated.View style={[styles.matchOverlay, {
+          opacity: matchAnim,
+          transform: [{ scale: matchAnim.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+        }]}>
+          <LinearGradient
+            colors={["rgba(255,78,141,0.95)", "rgba(139,92,246,0.95)"]}
+            style={styles.matchCard}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          >
+            <Text style={styles.matchEmoji}>🎉</Text>
+            <Text style={styles.matchTitle}>تطابق!</Text>
+            <Image source={{ uri: showMatch.photo }} style={styles.matchPhoto} />
+            <Text style={styles.matchName}>{showMatch.name}</Text>
+            <Text style={styles.matchText}>أنتما الآن متطابقان، ابدأ المحادثة</Text>
+            <TouchableOpacity style={styles.matchBtn} onPress={() => setShowMatch(null)}>
+              <Text style={styles.matchBtnText}>ابدأ المحادثة 💬</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+        </Animated.View>
       )}
+
+      {/* ── Filter Bottom Sheet ─────────────────────────────────────────── */}
+      <FilterSheet
+        visible={showFilter}
+        filter={pendingFilter}
+        onChangeFilter={setPendingFilter}
+        onApply={() => { setFilter(pendingFilter); setShowFilter(false); }}
+        onClose={() => setShowFilter(false)}
+        onReset={() => setPendingFilter(DEFAULT_FILTER)}
+      />
     </View>
   );
 }
 
+// ── Active Filter Pill ──────────────────────────────────────────────────────
+
+function ActivePill({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <TouchableOpacity onPress={onRemove} style={styles.activePill}>
+      <Text style={styles.activePillText}>{label}</Text>
+      <Feather name="x" size={12} color={Colors.primary} />
+    </TouchableOpacity>
+  );
+}
+
+// ── Filter Bottom Sheet ─────────────────────────────────────────────────────
+
+interface FilterSheetProps {
+  visible: boolean;
+  filter: FilterState;
+  onChangeFilter: (f: FilterState) => void;
+  onApply: () => void;
+  onClose: () => void;
+  onReset: () => void;
+}
+
+function FilterSheet({ visible, filter, onChangeFilter, onApply, onClose, onReset }: FilterSheetProps) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <TouchableOpacity style={styles.sheetBackdrop} activeOpacity={1} onPress={onClose} />
+      <View style={styles.sheet} >
+        <View style={styles.sheetHandle} />
+
+        {/* Sheet header */}
+        <View style={styles.sheetHeader}>
+          <TouchableOpacity onPress={onReset}>
+            <Text style={styles.sheetReset}>إعادة تعيين</Text>
+          </TouchableOpacity>
+          <Text style={styles.sheetTitle}>الفلتر 🎯</Text>
+          <TouchableOpacity onPress={onClose}>
+            <Feather name="x" size={22} color={Colors.dark.text} />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+
+          {/* Gender */}
+          <FilterSection title="الجنس">
+            <View style={styles.row}>
+              {(["all", "female", "male"] as const).map(g => (
+                <TouchableOpacity
+                  key={g}
+                  style={[styles.choiceBtn, filter.gender === g && styles.choiceBtnActive]}
+                  onPress={() => onChangeFilter({ ...filter, gender: g })}
+                >
+                  <Text style={[styles.choiceText, filter.gender === g && styles.choiceTextActive]}>
+                    {g === "all" ? "الكل" : g === "female" ? "👩 بنات" : "👨 شباب"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </FilterSection>
+
+          {/* Age range */}
+          <FilterSection title={`العمر: ${filter.ageMin} - ${filter.ageMax} سنة`}>
+            <View style={styles.ageRow}>
+              <View style={styles.ageInput}>
+                <Text style={styles.ageLabel}>من</Text>
+                <View style={styles.ageControls}>
+                  <TouchableOpacity onPress={() => filter.ageMin > 18 && onChangeFilter({ ...filter, ageMin: filter.ageMin - 1 })} style={styles.ageBtn}>
+                    <Feather name="minus" size={16} color={Colors.dark.text} />
+                  </TouchableOpacity>
+                  <Text style={styles.ageValue}>{filter.ageMin}</Text>
+                  <TouchableOpacity onPress={() => filter.ageMin < filter.ageMax - 1 && onChangeFilter({ ...filter, ageMin: filter.ageMin + 1 })} style={styles.ageBtn}>
+                    <Feather name="plus" size={16} color={Colors.dark.text} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+              <View style={styles.ageSep} />
+              <View style={styles.ageInput}>
+                <Text style={styles.ageLabel}>إلى</Text>
+                <View style={styles.ageControls}>
+                  <TouchableOpacity onPress={() => filter.ageMax > filter.ageMin + 1 && onChangeFilter({ ...filter, ageMax: filter.ageMax - 1 })} style={styles.ageBtn}>
+                    <Feather name="minus" size={16} color={Colors.dark.text} />
+                  </TouchableOpacity>
+                  <Text style={styles.ageValue}>{filter.ageMax}</Text>
+                  <TouchableOpacity onPress={() => filter.ageMax < 65 && onChangeFilter({ ...filter, ageMax: filter.ageMax + 1 })} style={styles.ageBtn}>
+                    <Feather name="plus" size={16} color={Colors.dark.text} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </FilterSection>
+
+          {/* Country */}
+          <FilterSection title="الدولة">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {COUNTRIES.map(c => (
+                <TouchableOpacity
+                  key={c}
+                  style={[styles.choiceBtn, filter.country === c && styles.choiceBtnActive]}
+                  onPress={() => onChangeFilter({ ...filter, country: c })}
+                >
+                  <Text style={[styles.choiceText, filter.country === c && styles.choiceTextActive]}>{c}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </FilterSection>
+
+          {/* Toggles */}
+          <FilterSection title="خيارات إضافية">
+            <View style={styles.toggleRow}>
+              <TouchableOpacity
+                style={[styles.toggleBtn, filter.onlineOnly && styles.toggleBtnActive]}
+                onPress={() => onChangeFilter({ ...filter, onlineOnly: !filter.onlineOnly })}
+              >
+                <Text style={styles.toggleIcon}>{filter.onlineOnly ? "🟢" : "⚫"}</Text>
+                <Text style={[styles.toggleText, filter.onlineOnly && styles.toggleTextActive]}>متصل الآن</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.toggleBtn, filter.vipOnly && styles.toggleBtnActive]}
+                onPress={() => onChangeFilter({ ...filter, vipOnly: !filter.vipOnly })}
+              >
+                <Text style={styles.toggleIcon}>👑</Text>
+                <Text style={[styles.toggleText, filter.vipOnly && styles.toggleTextActive]}>VIP فقط</Text>
+              </TouchableOpacity>
+            </View>
+          </FilterSection>
+
+          {/* Interests */}
+          <FilterSection title="الاهتمامات">
+            <View style={styles.interestGrid}>
+              {INTERESTS_LIST.map(interest => {
+                const active = filter.interests.includes(interest);
+                return (
+                  <TouchableOpacity
+                    key={interest}
+                    style={[styles.interestTag, active && styles.interestTagActive]}
+                    onPress={() => onChangeFilter({
+                      ...filter,
+                      interests: active
+                        ? filter.interests.filter(i => i !== interest)
+                        : [...filter.interests, interest],
+                    })}
+                  >
+                    <Text style={[styles.interestText, active && styles.interestTextActive]}>{interest}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </FilterSection>
+
+        </ScrollView>
+
+        {/* Apply button */}
+        <TouchableOpacity onPress={onApply} style={styles.applyBtnWrap}>
+          <LinearGradient colors={[Colors.primary, Colors.secondary]} style={styles.applyBtn} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <Text style={styles.applyBtnText}>تطبيق الفلتر</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    </Modal>
+  );
+}
+
+function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.filterSection}>
+      <Text style={styles.filterSectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+// ── Styles ──────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.dark.background },
-  header: {
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  logoWrap: { alignItems: "center" },
-  logoText: { color: Colors.primary, fontSize: 22, fontWeight: "800" },
-  filters: {
-    flexDirection: "row-reverse",
-    paddingHorizontal: 20,
-    gap: 8,
-    marginBottom: 12,
-  },
-  filterTab: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: Colors.dark.surface,
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-  },
-  filterTabActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  filterText: { color: Colors.dark.textSecondary, fontSize: 14, fontWeight: "600" },
-  filterTextActive: { color: "#fff" },
-  cardStack: {
-    flex: 1,
-    marginHorizontal: 16,
-    marginBottom: Platform.OS === "web" ? 34 : 8,
-    position: "relative",
-  },
-  emptyState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  emptyTitle: { color: Colors.dark.text, fontSize: 20, fontWeight: "700" },
-  emptyText: { color: Colors.dark.textSecondary, fontSize: 15 },
-  refreshBtn: {
-    marginTop: 8,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 20,
-  },
-  refreshBtnText: { color: "#fff", fontWeight: "700" },
-  matchPopup: {
-    position: "absolute",
-    top: "35%",
-    left: 40,
-    right: 40,
-    backgroundColor: Colors.dark.surface,
-    borderRadius: 24,
-    padding: 28,
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 12,
-  },
+
+  // Header
+  header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10 },
+  headerBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.dark.surface, alignItems: "center", justifyContent: "center", position: "relative" },
+  logoWrap: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
+  logoBg: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  logoStar: { fontSize: 16 },
+  logoText: { color: Colors.dark.text, fontSize: 22, fontWeight: "800" },
+  filterBadge: { position: "absolute", top: -4, left: -4, backgroundColor: Colors.primary, borderRadius: 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" },
+  filterBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  notifBadge: { position: "absolute", top: -4, left: -4, backgroundColor: Colors.primary, borderRadius: 9, minWidth: 18, height: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  notifBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+
+  // Online strip
+  onlineStrip: { marginTop: 4 },
+  onlineStripContent: { paddingHorizontal: 12, gap: 12, paddingVertical: 4 },
+  onlineItem: { alignItems: "center", width: 62 },
+  onlineAvatarWrap: { width: 54, height: 54, position: "relative", marginBottom: 4 },
+  onlineAvatar: { width: 50, height: 50, borderRadius: 25, position: "absolute", top: 2, left: 2, backgroundColor: Colors.dark.surfaceAlt },
+  onlineBorder: { width: 54, height: 54, borderRadius: 27, position: "absolute", top: 0, left: 0 },
+  onlineDot: { position: "absolute", bottom: 1, right: 1, width: 13, height: 13, borderRadius: 7, backgroundColor: Colors.dark.online, borderWidth: 2, borderColor: Colors.dark.background },
+  onlineName: { color: Colors.dark.textSecondary, fontSize: 11, textAlign: "center" },
+
+  // Active filter pills
+  activePills: { marginTop: 6, marginBottom: 2 },
+  activePill: { flexDirection: "row-reverse", alignItems: "center", gap: 4, backgroundColor: "rgba(255,78,141,0.12)", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: Colors.primary + "40" },
+  activePillText: { color: Colors.primary, fontSize: 12, fontWeight: "600" },
+  clearAllPill: { backgroundColor: Colors.dark.surfaceAlt, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 5 },
+  clearAllText: { color: Colors.dark.textSecondary, fontSize: 12 },
+
+  // Card stack
+  cardStack: { flex: 1, marginHorizontal: 16, marginTop: 8, marginBottom: Platform.OS === "web" ? 34 : 8, position: "relative" },
+
+  // Empty state
+  emptyState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+  emptyGradient: { width: 120, height: 120, borderRadius: 60, alignItems: "center", justifyContent: "center" },
+  emptyTitle: { color: Colors.dark.text, fontSize: 22, fontWeight: "700" },
+  emptyText: { color: Colors.dark.textSecondary, fontSize: 15, textAlign: "center", paddingHorizontal: 30 },
+  refreshBtn: { marginTop: 8 },
+  refreshBtnGradient: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 24 },
+  refreshBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+
+  // Match overlay
+  matchOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", zIndex: 100 },
+  matchCard: { borderRadius: 28, padding: 32, alignItems: "center", margin: 24, width: SCREEN_WIDTH - 48 },
   matchEmoji: { fontSize: 48, marginBottom: 8 },
-  matchTitle: { color: Colors.primary, fontSize: 32, fontWeight: "800", marginBottom: 8 },
-  matchText: { color: Colors.dark.textSecondary, fontSize: 16, textAlign: "center" },
+  matchTitle: { color: "#fff", fontSize: 36, fontWeight: "800", marginBottom: 16 },
+  matchPhoto: { width: 90, height: 90, borderRadius: 45, borderWidth: 3, borderColor: "rgba(255,255,255,0.6)", marginBottom: 12 },
+  matchName: { color: "#fff", fontSize: 20, fontWeight: "700", marginBottom: 6 },
+  matchText: { color: "rgba(255,255,255,0.85)", fontSize: 15, textAlign: "center", marginBottom: 20 },
+  matchBtn: { backgroundColor: "rgba(255,255,255,0.2)", borderRadius: 20, paddingHorizontal: 24, paddingVertical: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.4)" },
+  matchBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+
+  // Filter sheet
+  sheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
+  sheet: { backgroundColor: Colors.dark.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "85%", minHeight: "60%" },
+  sheetHandle: { width: 40, height: 4, backgroundColor: Colors.dark.border, borderRadius: 2, alignSelf: "center", marginTop: 10, marginBottom: 4 },
+  sheetHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Colors.dark.border },
+  sheetTitle: { color: Colors.dark.text, fontSize: 18, fontWeight: "700" },
+  sheetReset: { color: Colors.primary, fontSize: 14 },
+
+  // Filter section
+  filterSection: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6 },
+  filterSectionTitle: { color: Colors.dark.textSecondary, fontSize: 13, fontWeight: "600", marginBottom: 10, textAlign: "right" },
+
+  // Choice buttons
+  row: { flexDirection: "row-reverse", gap: 8, flexWrap: "wrap" },
+  choiceBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: Colors.dark.surfaceAlt, borderWidth: 1, borderColor: Colors.dark.border },
+  choiceBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  choiceText: { color: Colors.dark.textSecondary, fontSize: 14, fontWeight: "600" },
+  choiceTextActive: { color: "#fff" },
+
+  // Age range
+  ageRow: { flexDirection: "row-reverse", gap: 12, alignItems: "center" },
+  ageInput: { flex: 1, alignItems: "center" },
+  ageLabel: { color: Colors.dark.textSecondary, fontSize: 12, marginBottom: 8, textAlign: "center" },
+  ageControls: { flexDirection: "row-reverse", alignItems: "center", gap: 12, backgroundColor: Colors.dark.surfaceAlt, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+  ageBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.dark.card, alignItems: "center", justifyContent: "center" },
+  ageValue: { color: Colors.dark.text, fontSize: 18, fontWeight: "700", minWidth: 32, textAlign: "center" },
+  ageSep: { width: 1, height: 40, backgroundColor: Colors.dark.border },
+
+  // Toggles
+  toggleRow: { flexDirection: "row-reverse", gap: 10 },
+  toggleBtn: { flex: 1, flexDirection: "row-reverse", alignItems: "center", gap: 8, padding: 12, borderRadius: 14, backgroundColor: Colors.dark.surfaceAlt, borderWidth: 1, borderColor: Colors.dark.border },
+  toggleBtnActive: { borderColor: Colors.primary, backgroundColor: "rgba(255,78,141,0.08)" },
+  toggleIcon: { fontSize: 18 },
+  toggleText: { color: Colors.dark.textSecondary, fontSize: 13, fontWeight: "600", flex: 1, textAlign: "right" },
+  toggleTextActive: { color: Colors.primary },
+
+  // Interests grid
+  interestGrid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
+  interestTag: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: Colors.dark.surfaceAlt, borderWidth: 1, borderColor: Colors.dark.border },
+  interestTagActive: { backgroundColor: "rgba(255,78,141,0.12)", borderColor: Colors.primary },
+  interestText: { color: Colors.dark.textSecondary, fontSize: 13 },
+  interestTextActive: { color: Colors.primary, fontWeight: "600" },
+
+  // Apply button
+  applyBtnWrap: { padding: 20 },
+  applyBtn: { borderRadius: 20, paddingVertical: 16, alignItems: "center" },
+  applyBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
 });

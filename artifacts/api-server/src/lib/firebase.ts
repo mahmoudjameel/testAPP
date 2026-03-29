@@ -5,6 +5,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { logger } from "./logger.js";
 
 let app: App;
+export let firebaseAvailable = false;
 
 const projectId = process.env.FIREBASE_PROJECT_ID;
 
@@ -13,28 +14,25 @@ if (!projectId) {
 }
 
 if (!getApps().length) {
-  // If service account JSON is provided, use it. Otherwise use app default.
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 
   if (serviceAccountJson) {
     try {
       const serviceAccount = JSON.parse(serviceAccountJson);
-      app = initializeApp({
-        credential: cert(serviceAccount),
-        projectId,
-      });
+      app = initializeApp({ credential: cert(serviceAccount), projectId });
+      firebaseAvailable = true;
       logger.info("Firebase initialized with service account");
     } catch {
-      logger.warn("Invalid FIREBASE_SERVICE_ACCOUNT_JSON, falling back to project ID only");
+      logger.warn("Invalid FIREBASE_SERVICE_ACCOUNT_JSON, using in-memory store");
       app = initializeApp({ projectId });
     }
   } else {
-    // Initialize with just project ID — works with Firestore REST via Admin SDK
     app = initializeApp({ projectId });
-    logger.info(`Firebase initialized with projectId: ${projectId}`);
+    logger.info("Firebase initialized in demo mode (no service account) — using in-memory store");
   }
 } else {
   app = getApps()[0]!;
+  firebaseAvailable = !!process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 }
 
 export const db = getFirestore(app);
