@@ -1,0 +1,17 @@
+packages:
+  "recharts": "For advanced dashboard analytics and revenue charts"
+  "@tanstack/react-table": "For powerful, paginated, and sortable data tables"
+  "date-fns": "For formatting dates and timestamps from the API"
+  "clsx": "For conditional tailwind class merging"
+  "tailwind-merge": "For resolving tailwind class conflicts"
+  "lucide-react": "For beautiful, consistent iconography"
+
+images:
+  - path: "artifacts/admin-dashboard/public/images/auth-bg.png"
+    description: "Abstract, deep dark blue and purple gradient mesh background with subtle glowing light leaks, very professional and modern"
+    aspect_ratio: "16:9"
+
+notes:
+  - Global fetch interceptor added to inject 'adminToken' from localStorage into all API requests
+  - Wouter router configured with base path
+  - Dark mode set as default professional theme

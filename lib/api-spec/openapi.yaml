@@ -1,22 +1,49 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 2.0.0
+  description: Social App API - Dating, Chat, Rooms, Live Streaming, Gifts
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication and user registration
+  - name: users
+    description: User profiles and discovery
+  - name: matches
+    description: Matching and likes system
+  - name: chat
+    description: Private messaging
+  - name: rooms
+    description: Voice/audio rooms
+  - name: gifts
+    description: Gift system and economy
+  - name: livestream
+    description: Live streaming
+  - name: wallet
+    description: Coins and virtual currency
+  - name: vip
+    description: VIP subscription management
+  - name: admin
+    description: Admin dashboard operations
+  - name: notifications
+    description: Push notifications
+  - name: reports
+    description: Content reporting and moderation
+  - name: agencies
+    description: Agency management
+  - name: games
+    description: In-chat and room games
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +51,2225 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ======= AUTH =======
+  /auth/register:
+    post:
+      operationId: registerUser
+      tags: [auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: loginUser
+      tags: [auth]
+      summary: Login with phone/email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/logout:
+    post:
+      operationId: logoutUser
+      tags: [auth]
+      summary: Logout current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/verify-otp:
+    post:
+      operationId: verifyOtp
+      tags: [auth]
+      summary: Verify OTP code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyOtpRequest"
+      responses:
+        "200":
+          description: OTP verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [auth]
+      summary: Refresh access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required: [refreshToken]
+      responses:
+        "200":
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  # ======= USERS =======
+  /users/me:
+    get:
+      operationId: getMyProfile
+      tags: [users]
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profile data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    put:
+      operationId: updateMyProfile
+      tags: [users]
+      summary: Update current user profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/discover:
+    get:
+      operationId: discoverUsers
+      tags: [users]
+      summary: Discover users (nearby, recommended)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [nearby, recommended, new]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: gender
+          in: query
+          schema:
+            type: string
+            enum: [male, female, all]
+        - name: minAge
+          in: query
+          schema:
+            type: integer
+        - name: maxAge
+          in: query
+          schema:
+            type: integer
+        - name: country
+          in: query
+          schema:
+            type: string
+        - name: vipOnly
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/{userId}:
+    get:
+      operationId: getUserById
+      tags: [users]
+      summary: Get user profile by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/{userId}/visit:
+    post:
+      operationId: visitUserProfile
+      tags: [users]
+      summary: Record a profile visit
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visit recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /users/visitors:
+    get:
+      operationId: getMyVisitors
+      tags: [users]
+      summary: Get who visited my profile
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Visitors list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  /users/block/{userId}:
+    post:
+      operationId: blockUser
+      tags: [users]
+      summary: Block a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ======= MATCHES =======
+  /matches/like/{userId}:
+    post:
+      operationId: likeUser
+      tags: [matches]
+      summary: Like a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isSuperLike:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Like sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+
+  /matches:
+    get:
+      operationId: getMyMatches
+      tags: [matches]
+      summary: Get all matches
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Matches list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+
+  /matches/likes-received:
+    get:
+      operationId: getLikesReceived
+      tags: [matches]
+      summary: Get users who liked me
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Likes received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+
+  # ======= CHAT =======
+  /chat/conversations:
+    get:
+      operationId: getConversations
+      tags: [chat]
+      summary: Get all conversations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Conversations list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationListResponse"
+
+  /chat/conversations/{conversationId}/messages:
+    get:
+      operationId: getMessages
+      tags: [chat]
+      summary: Get messages in a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Messages list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageListResponse"
+    post:
+      operationId: sendMessage
+      tags: [chat]
+      summary: Send a message
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  # ======= ROOMS =======
+  /rooms:
+    get:
+      operationId: getRooms
+      tags: [rooms]
+      summary: Get active rooms
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rooms list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomListResponse"
+    post:
+      operationId: createRoom
+      tags: [rooms]
+      summary: Create a new room
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+
+  /rooms/{roomId}:
+    get:
+      operationId: getRoomById
+      tags: [rooms]
+      summary: Get room details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Room details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+
+  /rooms/{roomId}/join:
+    post:
+      operationId: joinRoom
+      tags: [rooms]
+      summary: Join a room
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Joined room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomJoinResponse"
+
+  /rooms/{roomId}/leave:
+    post:
+      operationId: leaveRoom
+      tags: [rooms]
+      summary: Leave a room
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Left room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ======= GIFTS =======
+  /gifts:
+    get:
+      operationId: getGifts
+      tags: [gifts]
+      summary: Get available gifts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Gifts list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftListResponse"
+
+  /gifts/send:
+    post:
+      operationId: sendGift
+      tags: [gifts]
+      summary: Send a gift to a user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendGiftRequest"
+      responses:
+        "200":
+          description: Gift sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftSendResponse"
+
+  # ======= WALLET =======
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get user wallet balance
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Wallet info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/transactions:
+    get:
+      operationId: getTransactions
+      tags: [wallet]
+      summary: Get transaction history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Transactions list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionListResponse"
+
+  /wallet/purchase:
+    post:
+      operationId: purchaseCoins
+      tags: [wallet]
+      summary: Purchase coins package
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseRequest"
+      responses:
+        "200":
+          description: Purchase initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseResponse"
+
+  # ======= VIP =======
+  /vip/plans:
+    get:
+      operationId: getVipPlans
+      tags: [vip]
+      summary: Get VIP subscription plans
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: VIP plans
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VipPlanListResponse"
+
+  /vip/subscribe:
+    post:
+      operationId: subscribeVip
+      tags: [vip]
+      summary: Subscribe to VIP plan
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VipSubscribeRequest"
+      responses:
+        "200":
+          description: Subscribed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VipSubscription"
+
+  # ======= LIVESTREAM =======
+  /livestream:
+    get:
+      operationId: getLivestreams
+      tags: [livestream]
+      summary: Get active livestreams
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Livestreams list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivestreamListResponse"
+
+  /livestream/start:
+    post:
+      operationId: startLivestream
+      tags: [livestream]
+      summary: Start a livestream
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartLivestreamRequest"
+      responses:
+        "200":
+          description: Livestream started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Livestream"
+
+  /livestream/{streamId}/end:
+    post:
+      operationId: endLivestream
+      tags: [livestream]
+      summary: End a livestream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: streamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Livestream ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ======= REPORTS =======
+  /reports:
+    post:
+      operationId: createReport
+      tags: [reports]
+      summary: Report a user or content
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportRequest"
+      responses:
+        "201":
+          description: Report created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ======= AGENCIES =======
+  /agencies:
+    get:
+      operationId: getAgencies
+      tags: [agencies]
+      summary: Get all agencies
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agencies list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgencyListResponse"
+
+  /agencies/my:
+    get:
+      operationId: getMyAgency
+      tags: [agencies]
+      summary: Get my agency
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agency details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agency"
+
+  # ======= NOTIFICATIONS =======
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: Get user notifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationListResponse"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /notifications/fcm-token:
+    post:
+      operationId: updateFcmToken
+      tags: [notifications]
+      summary: Update Firebase FCM token
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required: [token]
+      responses:
+        "200":
+          description: Token updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ======= ADMIN =======
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get dashboard stats
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/users:
+    get:
+      operationId: adminGetUsers
+      tags: [admin]
+      summary: Get all users (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, banned, suspended, all]
+        - name: vip
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserListResponse"
+
+  /admin/users/{userId}/ban:
+    post:
+      operationId: banUser
+      tags: [admin]
+      summary: Ban a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BanUserRequest"
+      responses:
+        "200":
+          description: User banned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/users/{userId}/unban:
+    post:
+      operationId: unbanUser
+      tags: [admin]
+      summary: Unban a user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User unbanned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/reports:
+    get:
+      operationId: adminGetReports
+      tags: [admin]
+      summary: Get all reports (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, reviewed, resolved, all]
+      responses:
+        "200":
+          description: Reports list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReportListResponse"
+
+  /admin/reports/{reportId}/resolve:
+    post:
+      operationId: resolveReport
+      tags: [admin]
+      summary: Resolve a report
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveReportRequest"
+      responses:
+        "200":
+          description: Report resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/gifts:
+    get:
+      operationId: adminGetGifts
+      tags: [admin]
+      summary: Get all gifts (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Gifts list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GiftListResponse"
+    post:
+      operationId: adminCreateGift
+      tags: [admin]
+      summary: Create a new gift
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGiftRequest"
+      responses:
+        "201":
+          description: Gift created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gift"
+
+  /admin/revenue:
+    get:
+      operationId: getAdminRevenue
+      tags: [admin]
+      summary: Get revenue statistics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, year]
+            default: month
+      responses:
+        "200":
+          description: Revenue stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevenueStats"
+
+  /admin/rooms:
+    get:
+      operationId: adminGetRooms
+      tags: [admin]
+      summary: Get all rooms (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rooms list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomListResponse"
+
+  /admin/rooms/{roomId}/close:
+    post:
+      operationId: adminCloseRoom
+      tags: [admin]
+      summary: Force close a room
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Room closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /admin/coin-packages:
+    get:
+      operationId: adminGetCoinPackages
+      tags: [admin]
+      summary: Get coin packages
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Coin packages list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinPackageListResponse"
+    post:
+      operationId: adminCreateCoinPackage
+      tags: [admin]
+      summary: Create a coin package
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCoinPackageRequest"
+      responses:
+        "201":
+          description: Coin package created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinPackage"
+
+  /admin/vip-plans:
+    get:
+      operationId: adminGetVipPlans
+      tags: [admin]
+      summary: Get VIP plans (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: VIP plans
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VipPlanListResponse"
+
+  /admin/agencies:
+    get:
+      operationId: adminGetAgencies
+      tags: [admin]
+      summary: Get all agencies (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agencies list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgencyListResponse"
+
+  /admin/livestreams:
+    get:
+      operationId: adminGetLivestreams
+      tags: [admin]
+      summary: Get all livestreams (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Livestreams list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivestreamListResponse"
+
+  # ======= GAMES =======
+  /games:
+    get:
+      operationId: getGames
+      tags: [games]
+      summary: Get available games
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Games list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameListResponse"
+
+  /games/invite:
+    post:
+      operationId: inviteToGame
+      tags: [games]
+      summary: Invite a user to a game
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameInviteRequest"
+      responses:
+        "200":
+          description: Invite sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        statusCode:
+          type: integer
+      required: [error, message]
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required: [total, page, limit, totalPages]
+
+    # Auth
+    RegisterRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        displayName:
+          type: string
+        gender:
+          type: string
+          enum: [male, female]
+        birthdate:
+          type: string
+          format: date
+        country:
+          type: string
+        firebaseUid:
+          type: string
+      required: [displayName, gender, birthdate, country]
+
+    LoginRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        firebaseToken:
+          type: string
+      required: []
+
+    VerifyOtpRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+        otp:
+          type: string
+      required: [phone, otp]
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+      required: [accessToken, user]
+
+    # User
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        gender:
+          type: string
+          enum: [male, female]
+        age:
+          type: integer
+        birthdate:
+          type: string
+          format: date
+        country:
+          type: string
+        bio:
+          type: string
+        photos:
+          type: array
+          items:
+            type: string
+        interests:
+          type: array
+          items:
+            type: string
+        isVerified:
+          type: boolean
+        isOnline:
+          type: boolean
+        lastSeen:
+          type: string
+          format: date-time
+        vipLevel:
+          type: string
+          enum: [none, bronze, silver, gold]
+        coins:
+          type: integer
+        pearls:
+          type: integer
+        diamonds:
+          type: integer
+        level:
+          type: integer
+        chatLevel:
+          type: integer
+        isBlocked:
+          type: boolean
+        isBanned:
+          type: boolean
+        latitude:
+          type: number
+        longitude:
+          type: number
+        distance:
+          type: number
+        role:
+          type: string
+          enum: [user, moderator, admin, super_admin]
+        agencyId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, displayName, gender, country, vipLevel, role]
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+        bio:
+          type: string
+        interests:
+          type: array
+          items:
+            type: string
+        country:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        photos:
+          type: array
+          items:
+            type: string
+
+    UserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [users, meta]
+
+    # Matches
+    LikeResponse:
+      type: object
+      properties:
+        isMatch:
+          type: boolean
+        matchId:
+          type: string
+        message:
+          type: string
+      required: [isMatch]
+
+    Match:
+      type: object
+      properties:
+        id:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        matchedAt:
+          type: string
+          format: date-time
+        hasConversation:
+          type: boolean
+        conversationId:
+          type: string
+      required: [id, user, matchedAt]
+
+    MatchListResponse:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [matches, meta]
+
+    # Chat
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        participant:
+          $ref: "#/components/schemas/UserProfile"
+        lastMessage:
+          $ref: "#/components/schemas/Message"
+        unreadCount:
+          type: integer
+        chatLevel:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, participant]
+
+    ConversationListResponse:
+      type: object
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Conversation"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [conversations, meta]
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        senderId:
+          type: string
+        type:
+          type: string
+          enum: [text, image, voice, gift, sticker, game_invite]
+        content:
+          type: string
+        giftId:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, conversationId, senderId, type, createdAt]
+
+    MessageListResponse:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [messages, meta]
+
+    SendMessageRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [text, image, voice, gift, sticker]
+        content:
+          type: string
+        giftId:
+          type: string
+      required: [type]
+
+    # Rooms
+    RoomSeat:
+      type: object
+      properties:
+        seatNumber:
+          type: integer
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        isMuted:
+          type: boolean
+        isLocked:
+          type: boolean
+      required: [seatNumber, isLocked]
+
+    Room:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        coverImage:
+          type: string
+        owner:
+          $ref: "#/components/schemas/UserProfile"
+        category:
+          type: string
+        isPrivate:
+          type: boolean
+        seats:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomSeat"
+        listenerCount:
+          type: integer
+        totalGiftsReceived:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        isLive:
+          type: boolean
+      required: [id, name, owner, isLive]
+
+    RoomListResponse:
+      type: object
+      properties:
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/Room"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [rooms, meta]
+
+    CreateRoomRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        isPrivate:
+          type: boolean
+        coverImage:
+          type: string
+      required: [name]
+
+    RoomJoinResponse:
+      type: object
+      properties:
+        room:
+          $ref: "#/components/schemas/Room"
+        agoraToken:
+          type: string
+        channelName:
+          type: string
+      required: [room, channelName]
+
+    # Gifts
+    Gift:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        imageUrl:
+          type: string
+        animationUrl:
+          type: string
+        price:
+          type: integer
+        category:
+          type: string
+        isSpecial:
+          type: boolean
+      required: [id, name, price]
+
+    GiftListResponse:
+      type: object
+      properties:
+        gifts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gift"
+      required: [gifts]
+
+    SendGiftRequest:
+      type: object
+      properties:
+        giftId:
+          type: string
+        recipientId:
+          type: string
+        roomId:
+          type: string
+        streamId:
+          type: string
+        quantity:
+          type: integer
+          default: 1
+      required: [giftId, recipientId]
+
+    GiftSendResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        coinsSpent:
+          type: integer
+        remainingCoins:
+          type: integer
+      required: [success, coinsSpent, remainingCoins]
+
+    CreateGiftRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+        category:
+          type: string
+        isSpecial:
+          type: boolean
+      required: [name, price]
+
+    # Wallet
+    Wallet:
+      type: object
+      properties:
+        userId:
+          type: string
+        coins:
+          type: integer
+        pearls:
+          type: integer
+        diamonds:
+          type: integer
+        totalSpent:
+          type: integer
+        totalEarned:
+          type: integer
+      required: [userId, coins, pearls, diamonds]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [purchase, gift_sent, gift_received, reward, withdrawal, vip_fee]
+        amount:
+          type: integer
+        currency:
+          type: string
+          enum: [coins, pearls, diamonds]
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, amount, currency, createdAt]
+
+    TransactionListResponse:
+      type: object
+      properties:
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [transactions, meta]
+
+    CoinPackage:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        coins:
+          type: integer
+        bonusCoins:
+          type: integer
+        price:
+          type: number
+        currency:
+          type: string
+        isPopular:
+          type: boolean
+      required: [id, name, coins, price, currency]
+
+    CoinPackageListResponse:
+      type: object
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinPackage"
+      required: [packages]
+
+    CreateCoinPackageRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        coins:
+          type: integer
+        bonusCoins:
+          type: integer
+        price:
+          type: number
+        currency:
+          type: string
+        isPopular:
+          type: boolean
+      required: [name, coins, price, currency]
+
+    PurchaseRequest:
+      type: object
+      properties:
+        packageId:
+          type: string
+        paymentMethod:
+          type: string
+          enum: [stripe, paypal, apple_pay, google_pay]
+        paymentToken:
+          type: string
+      required: [packageId, paymentMethod]
+
+    PurchaseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        transactionId:
+          type: string
+        coinsAdded:
+          type: integer
+        newBalance:
+          type: integer
+      required: [success, coinsAdded, newBalance]
+
+    # VIP
+    VipPlan:
+      type: object
+      properties:
+        id:
+          type: string
+        level:
+          type: string
+          enum: [bronze, silver, gold]
+        name:
+          type: string
+        monthlyPrice:
+          type: number
+        yearlyPrice:
+          type: number
+        features:
+          type: array
+          items:
+            type: string
+        dailyCoins:
+          type: integer
+        unlimitedLikes:
+          type: boolean
+      required: [id, level, name, monthlyPrice]
+
+    VipPlanListResponse:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/VipPlan"
+      required: [plans]
+
+    VipSubscribeRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+        duration:
+          type: string
+          enum: [monthly, yearly]
+        paymentToken:
+          type: string
+      required: [planId, duration]
+
+    VipSubscription:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        planId:
+          type: string
+        level:
+          type: string
+          enum: [bronze, silver, gold]
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+      required: [id, userId, planId, level, isActive]
+
+    # Livestream
+    Livestream:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        streamer:
+          $ref: "#/components/schemas/UserProfile"
+        thumbnailUrl:
+          type: string
+        viewerCount:
+          type: integer
+        giftsReceived:
+          type: integer
+        isLive:
+          type: boolean
+        agoraToken:
+          type: string
+        channelName:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+      required: [id, title, streamer, isLive]
+
+    LivestreamListResponse:
+      type: object
+      properties:
+        streams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Livestream"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [streams, meta]
+
+    StartLivestreamRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        thumbnailUrl:
+          type: string
+      required: [title]
+
+    # Reports
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        reporter:
+          $ref: "#/components/schemas/UserProfile"
+        reported:
+          $ref: "#/components/schemas/UserProfile"
+        reason:
+          type: string
+          enum: [spam, harassment, inappropriate_content, fake_profile, other]
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, reviewed, resolved]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, reporter, reported, reason, status]
+
+    CreateReportRequest:
+      type: object
+      properties:
+        reportedUserId:
+          type: string
+        reason:
+          type: string
+          enum: [spam, harassment, inappropriate_content, fake_profile, other]
+        description:
+          type: string
+      required: [reportedUserId, reason]
+
+    ResolveReportRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [dismiss, warn, ban, shadow_ban]
+        note:
+          type: string
+      required: [action]
+
+    # Agency
+    Agency:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        logoUrl:
+          type: string
+        owner:
+          $ref: "#/components/schemas/UserProfile"
+        memberCount:
+          type: integer
+        totalGiftsEarned:
+          type: integer
+        commissionRate:
+          type: number
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, owner, isActive]
+
+    AgencyListResponse:
+      type: object
+      properties:
+        agencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Agency"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [agencies, meta]
+
+    # Notifications
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [match, message, like, gift, room_invite, system]
+        title:
+          type: string
+        body:
+          type: string
+        data:
+          type: object
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, title, body, isRead, createdAt]
+
+    NotificationListResponse:
+      type: object
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unreadCount:
+          type: integer
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [notifications, unreadCount, meta]
+
+    # Admin
+    AdminStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        activeUsers:
+          type: integer
+        newUsersToday:
+          type: integer
+        newUsersThisWeek:
+          type: integer
+        totalMatches:
+          type: integer
+        totalMessages:
+          type: integer
+        activeRooms:
+          type: integer
+        activeLivestreams:
+          type: integer
+        totalRevenue:
+          type: number
+        revenueToday:
+          type: number
+        revenueThisMonth:
+          type: number
+        vipUsers:
+          type: integer
+        pendingReports:
+          type: integer
+        totalAgencies:
+          type: integer
+        chartData:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartDataPoint"
+      required: [totalUsers, activeUsers, totalRevenue, pendingReports]
+
+    ChartDataPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        users:
+          type: integer
+        revenue:
+          type: number
+        matches:
+          type: integer
+      required: [date]
+
+    AdminUserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserProfile"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [users, meta]
+
+    AdminReportListResponse:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/Report"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+      required: [reports, meta]
+
+    BanUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        duration:
+          type: integer
+          description: Duration in hours, 0 for permanent
+        isShadowBan:
+          type: boolean
+      required: [reason]
+
+    RevenueStats:
+      type: object
+      properties:
+        period:
+          type: string
+        totalRevenue:
+          type: number
+        coinRevenue:
+          type: number
+        vipRevenue:
+          type: number
+        breakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChartDataPoint"
+      required: [period, totalRevenue]
+
+    # Games
+    Game:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        iconUrl:
+          type: string
+        type:
+          type: string
+          enum: [truth_or_dare, quiz, word_game, puzzle]
+        minPlayers:
+          type: integer
+        maxPlayers:
+          type: integer
+        isAvailable:
+          type: boolean
+      required: [id, name, type, isAvailable]
+
+    GameListResponse:
+      type: object
+      properties:
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/Game"
+      required: [games]
+
+    GameInviteRequest:
+      type: object
+      properties:
+        gameId:
+          type: string
+        userId:
+          type: string
+        conversationId:
+          type: string
+      required: [gameId, userId]
