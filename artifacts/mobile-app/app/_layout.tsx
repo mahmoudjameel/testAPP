@@ -34,6 +34,8 @@ function RootLayoutNav() {
       <Stack.Screen name="wallet/index" />
       <Stack.Screen name="vip/index" />
       <Stack.Screen name="notifications/index" />
+      <Stack.Screen name="room/[roomId]" options={{ animation: "slide_from_bottom" }} />
+      <Stack.Screen name="livestream/[streamId]" options={{ animation: "slide_from_bottom" }} />
     </Stack>
   );
 }

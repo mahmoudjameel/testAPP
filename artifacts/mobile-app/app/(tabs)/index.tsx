@@ -30,6 +30,13 @@ const ALL_USERS = [
 
 const ONLINE_USERS = ALL_USERS.filter(u => u.isOnline);
 
+const LIVE_STREAMS = [
+  { id: "ls_1", title: "جلسة موسيقية 🎶", streamer: { displayName: "سارة", photos: ["https://picsum.photos/80?random=55"] }, viewerCount: 1843, thumbnailUrl: "https://picsum.photos/120?random=55" },
+  { id: "ls_2", title: "رياضة مباشر ⚽", streamer: { displayName: "محمد", photos: ["https://picsum.photos/80?random=66"] }, viewerCount: 923, thumbnailUrl: "https://picsum.photos/120?random=66" },
+  { id: "ls_3", title: "تعليم تقنية 💻", streamer: { displayName: "أحمد", photos: ["https://picsum.photos/80?random=77"] }, viewerCount: 412, thumbnailUrl: "https://picsum.photos/120?random=77" },
+  { id: "ls_4", title: "طبخ وحياة 🍳", streamer: { displayName: "منى", photos: ["https://picsum.photos/80?random=88"] }, viewerCount: 267, thumbnailUrl: "https://picsum.photos/120?random=88" },
+];
+
 const COUNTRIES = ["الكل", "السعودية", "الإمارات", "الكويت", "مصر", "البحرين", "قطر", "الأردن", "المغرب", "تونس"];
 const INTERESTS_LIST = ["سفر", "موسيقى", "طبخ", "تقنية", "فن", "قراءة", "تصميم", "رياضة", "ألعاب", "تصوير", "طبيعة", "يوغا"];
 
@@ -171,6 +178,39 @@ export default function DiscoverScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+
+      {/* ── Live streams strip ─────────────────────────────────────────── */}
+      <View style={styles.liveSection}>
+        <View style={styles.liveSectionHeader}>
+          <View style={styles.liveSectionBadge}>
+            <View style={styles.liveSectionDot} />
+            <Text style={styles.liveSectionTitle}>بث مباشر</Text>
+          </View>
+          <TouchableOpacity>
+            <Text style={styles.liveSectionMore}>عرض الكل</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.liveStripContent}>
+          {LIVE_STREAMS.map(s => (
+            <TouchableOpacity key={s.id} style={styles.liveStreamCard} onPress={() => router.push(`/livestream/${s.id}` as any)} activeOpacity={0.85}>
+              <Image source={{ uri: s.thumbnailUrl }} style={styles.liveStreamThumb} />
+              <View style={styles.liveStreamOverlay} />
+              <View style={styles.liveStreamBadge}>
+                <View style={styles.liveStreamDot} />
+                <Text style={styles.liveStreamBadgeText}>مباشر</Text>
+              </View>
+              <View style={styles.liveStreamViewers}>
+                <Feather name="eye" size={10} color="#fff" />
+                <Text style={styles.liveStreamViewerText}>{s.viewerCount.toLocaleString()}</Text>
+              </View>
+              <View style={styles.liveStreamBottom}>
+                <Image source={{ uri: s.streamer.photos[0] }} style={styles.liveStreamAvatar} />
+                <Text style={styles.liveStreamTitle} numberOfLines={1}>{s.title}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
 
       {/* ── Active filter pills ────────────────────────────────────────── */}
       {activeFiltersCount > 0 && (
@@ -536,4 +576,24 @@ const styles = StyleSheet.create({
   applyBtnWrap: { padding: 20 },
   applyBtn: { borderRadius: 20, paddingVertical: 16, alignItems: "center" },
   applyBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+
+  // Live streams section
+  liveSection: { marginTop: 6, marginBottom: 2 },
+  liveSectionHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, marginBottom: 8 },
+  liveSectionBadge: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
+  liveSectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FF0000" },
+  liveSectionTitle: { color: Colors.dark.text, fontSize: 15, fontWeight: "700" },
+  liveSectionMore: { color: Colors.primary, fontSize: 12 },
+  liveStripContent: { paddingHorizontal: 14, gap: 10 },
+  liveStreamCard: { width: 130, height: 180, borderRadius: 14, overflow: "hidden", backgroundColor: Colors.dark.card },
+  liveStreamThumb: { position: "absolute", width: "100%", height: "100%" },
+  liveStreamOverlay: { position: "absolute", width: "100%", height: "100%", backgroundColor: "rgba(0,0,0,0.35)" },
+  liveStreamBadge: { position: "absolute", top: 8, right: 8, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#FF0000CC", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  liveStreamDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "#fff" },
+  liveStreamBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  liveStreamViewers: { position: "absolute", top: 8, left: 8, flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  liveStreamViewerText: { color: "#fff", fontSize: 10 },
+  liveStreamBottom: { position: "absolute", bottom: 0, left: 0, right: 0, padding: 8 },
+  liveStreamAvatar: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: Colors.primary, marginBottom: 3 },
+  liveStreamTitle: { color: "#fff", fontSize: 11, fontWeight: "600", textAlign: "right" },
 });
