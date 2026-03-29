@@ -1,53 +1,105 @@
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAdminGetVipPlans, VipPlan } from "@workspace/api-client-react";
-import { Crown } from "lucide-react";
+import { Crown, Check, X, Coins, Zap, Star } from "lucide-react";
 
 export default function VipPlansPage() {
   const { data } = useAdminGetVipPlans();
 
   const mockPlans: VipPlan[] = data?.plans || [
-    { id: "1", level: "bronze", name: "Bronze Member", monthlyPrice: 9.99, dailyCoins: 10, unlimitedLikes: false },
-    { id: "2", level: "silver", name: "Silver Member", monthlyPrice: 19.99, dailyCoins: 50, unlimitedLikes: true },
-    { id: "3", level: "gold", name: "Gold VIP", monthlyPrice: 49.99, dailyCoins: 200, unlimitedLikes: true },
+    { id: "1", level: "bronze", name: "برونزي", monthlyPrice: 9.99, dailyCoins: 10, unlimitedLikes: false },
+    { id: "2", level: "silver", name: "فضي", monthlyPrice: 19.99, dailyCoins: 50, unlimitedLikes: true },
+    { id: "3", level: "gold", name: "ذهبي", monthlyPrice: 49.99, dailyCoins: 200, unlimitedLikes: true },
+    { id: "4", level: "platinum", name: "بلاتيني", monthlyPrice: 99.99, dailyCoins: 500, unlimitedLikes: true },
   ];
 
-  const colors = {
-    bronze: "from-amber-700 to-amber-900 border-amber-700/50",
-    silver: "from-slate-300 to-slate-500 border-slate-400/50 text-black",
-    gold: "from-yellow-400 to-yellow-600 border-yellow-500/50 text-black"
+  const planConfig: Record<string, { gradient: string; border: string; icon: string; features: string[] }> = {
+    bronze: {
+      gradient: "from-amber-700 to-amber-900",
+      border: "border-amber-700/40",
+      icon: "🥉",
+      features: ["ميزات أساسية", "دعم عبر البريد", "وصول محدود"],
+    },
+    silver: {
+      gradient: "from-slate-400 to-slate-600",
+      border: "border-slate-400/40",
+      icon: "🥈",
+      features: ["جميع ميزات البرونزي", "إخفاء الهوية", "تصفية متقدمة"],
+    },
+    gold: {
+      gradient: "from-yellow-400 to-orange-500",
+      border: "border-yellow-400/40",
+      icon: "👑",
+      features: ["جميع ميزات الفضي", "بروفايل مميز", "لقب ذهبي", "فلاتر اللايف"],
+    },
+    platinum: {
+      gradient: "from-cyan-300 to-blue-500",
+      border: "border-cyan-300/40",
+      icon: "💎",
+      features: ["جميع ميزات الذهبي", "أولوية الدعم", "وصول مبكر", "ميزات حصرية"],
+    },
   };
 
   return (
     <AdminLayout>
-      <div className="flex items-center gap-4 mb-6">
-        <div className="p-3 bg-yellow-500/10 rounded-2xl">
-          <Crown className="w-8 h-8 text-yellow-500" />
+      <div className="flex items-center gap-4">
+        <div className="p-3 bg-yellow-500/10 rounded-2xl border border-yellow-500/20">
+          <Crown className="w-7 h-7 text-yellow-400" />
         </div>
         <div>
-          <h1 className="text-3xl font-display font-bold text-white">VIP Subscription Plans</h1>
-          <p className="text-muted-foreground mt-1">View active membership tiers.</p>
+          <h1 className="text-2xl font-black text-white">خطط VIP</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">عرض ومتابعة خطط الاشتراك المميز</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
-        {mockPlans.map(plan => (
-          <Card key={plan.id} className={`overflow-hidden border-2 ${colors[plan.level].split(' ')[2]}`}>
-            <div className={`p-6 bg-gradient-to-br ${colors[plan.level]} flex items-center justify-center`}>
-              <Crown className="w-12 h-12 mb-2" />
-            </div>
-            <CardContent className="p-6 text-center">
-              <h3 className="text-2xl font-bold text-white mb-1 uppercase tracking-wider">{plan.name}</h3>
-              <p className="text-4xl font-black my-4">${plan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/mo</span></p>
-              
-              <ul className="text-left space-y-3 mt-6 text-sm text-muted-foreground">
-                <li className="flex items-center gap-2">✓ {plan.dailyCoins} Daily Free Coins</li>
-                <li className="flex items-center gap-2">{plan.unlimitedLikes ? '✓' : '✗'} Unlimited Likes</li>
-                <li className="flex items-center gap-2">✓ Ad-free experience</li>
-              </ul>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {mockPlans.map((plan, idx) => {
+          const conf = planConfig[plan.level] || planConfig.bronze;
+          const isPopular = plan.level === "gold";
+          return (
+            <Card key={plan.id} className={`relative overflow-hidden border-2 ${conf.border} hover:scale-[1.02] transition-all duration-300`}>
+              {isPopular && (
+                <div className="absolute top-3 left-3 bg-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full">
+                  الأكثر شيوعاً
+                </div>
+              )}
+              {/* Header */}
+              <div className={`p-6 bg-gradient-to-br ${conf.gradient} flex flex-col items-center`}>
+                <span className="text-4xl mb-2">{conf.icon}</span>
+                <h3 className="text-xl font-black text-white">{plan.name}</h3>
+              </div>
+              <CardContent className="p-5 text-center">
+                <div className="mb-5">
+                  <p className="text-3xl font-black text-white">${plan.monthlyPrice}</p>
+                  <p className="text-xs text-muted-foreground mt-1">شهرياً</p>
+                </div>
+
+                <div className="space-y-2.5 mb-5">
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                      <Coins className="w-3 h-3 text-emerald-400" />
+                    </div>
+                    <span className="text-white/80">{plan.dailyCoins} كوينز يومياً</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${plan.unlimitedLikes ? "bg-emerald-500/20" : "bg-red-500/20"}`}>
+                      {plan.unlimitedLikes ? <Check className="w-3 h-3 text-emerald-400" /> : <X className="w-3 h-3 text-red-400" />}
+                    </div>
+                    <span className="text-white/80">لايكات غير محدودة</span>
+                  </div>
+                  {conf.features.map((f, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm">
+                      <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                        {i === 0 ? <Zap className="w-3 h-3 text-primary" /> : <Star className="w-3 h-3 text-primary" />}
+                      </div>
+                      <span className="text-white/70 text-xs">{f}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
     </AdminLayout>
   );

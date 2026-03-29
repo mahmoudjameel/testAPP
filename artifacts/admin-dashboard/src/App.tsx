@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { hasToken } from "@/lib/fetch-interceptor";
 import { useEffect } from "react";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 
 // Pages
 import Login from "@/pages/login";
@@ -17,18 +18,19 @@ import CoinPackages from "@/pages/coin-packages";
 import VipPlans from "@/pages/vip-plans";
 import Agencies from "@/pages/agencies";
 import Revenue from "@/pages/revenue";
+import Games from "@/pages/games";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: false,
+      retry: 1,
       refetchOnWindowFocus: false,
     }
   }
 });
 
-// Simple auth guard wrapper
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
   
@@ -80,6 +82,12 @@ function Router() {
       <Route path="/revenue">
         <AuthGuard><Revenue /></AuthGuard>
       </Route>
+      <Route path="/games">
+        <AuthGuard><Games /></AuthGuard>
+      </Route>
+      <Route path="/settings">
+        <AuthGuard><Settings /></AuthGuard>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -87,14 +95,16 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

@@ -376,6 +376,67 @@ router.get("/agencies", requireAdmin, async (req: AuthRequest, res) => {
   }
 });
 
+// ===== GAMES (ADMIN) =====
+router.get("/games", requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const snap = await db.collection(Collections.GAMES).orderBy("createdAt", "desc").get();
+    const games = snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toDate?.()?.toISOString() }));
+    res.json({ games, meta: { total: games.length } });
+  } catch (err: any) {
+    req.log.error({ err }, "Admin get games error");
+    res.status(500).json({ error: "Internal Server Error", message: "فشل جلب الألعاب" });
+  }
+});
+
+router.post("/games", requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const { nameAr, name, description, type, status, emoji, players, tags } = req.body;
+    if (!nameAr) {
+      res.status(400).json({ error: "Bad Request", message: "اسم اللعبة مطلوب" });
+      return;
+    }
+    const id = generateId();
+    await db.collection(Collections.GAMES).doc(id).set({
+      nameAr, name: name || nameAr, description: description || "",
+      type: type || "standalone",
+      isAvailable: status === "active",
+      emoji: emoji || "🎮",
+      players: players || "2",
+      tags: tags || [],
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    res.status(201).json({ success: true, id, message: "تم إضافة اللعبة" });
+  } catch (err: any) {
+    req.log.error({ err }, "Admin create game error");
+    res.status(500).json({ error: "Internal Server Error", message: "فشل إضافة اللعبة" });
+  }
+});
+
+router.patch("/games/:gameId", requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const updates: any = { ...req.body, updatedAt: FieldValue.serverTimestamp() };
+    if (updates.status !== undefined) {
+      updates.isAvailable = updates.status === "active";
+      delete updates.status;
+    }
+    await db.collection(Collections.GAMES).doc(req.params.gameId).update(updates);
+    res.json({ success: true, message: "تم تعديل اللعبة" });
+  } catch (err: any) {
+    req.log.error({ err }, "Admin update game error");
+    res.status(500).json({ error: "Internal Server Error", message: "فشل تعديل اللعبة" });
+  }
+});
+
+router.delete("/games/:gameId", requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    await db.collection(Collections.GAMES).doc(req.params.gameId).delete();
+    res.json({ success: true, message: "تم حذف اللعبة" });
+  } catch (err: any) {
+    req.log.error({ err }, "Admin delete game error");
+    res.status(500).json({ error: "Internal Server Error", message: "فشل حذف اللعبة" });
+  }
+});
+
 // ===== REVENUE =====
 router.get("/revenue", requireAdmin, async (req: AuthRequest, res) => {
   try {

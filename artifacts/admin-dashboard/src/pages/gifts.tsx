@@ -5,88 +5,139 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useAdminGetGifts, useAdminCreateGift, Gift } from "@workspace/api-client-react";
-import { Gift as GiftIcon, Plus } from "lucide-react";
+import { Gift as GiftIcon, Plus, Coins } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+
+const GIFT_EMOJIS = ["🌹", "💎", "🏆", "🚀", "👑", "💝", "🎁", "🌟", "🦋", "🔮", "🎪", "💫", "🌈", "🦄", "💐"];
+
+const CATEGORIES: Record<string, string> = {
+  basic: "أساسية",
+  premium: "مميزة",
+  luxury: "فاخرة",
+  special: "خاصة",
+};
 
 export default function GiftsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useAdminGetGifts();
   const createMutation = useAdminCreateGift();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [newGift, setNewGift] = useState({ name: "", price: 10, category: "basic" });
+  const [newGift, setNewGift] = useState({ name: "", emoji: "🌹", price: 10, category: "basic" });
 
   const handleCreate = async () => {
     try {
       await createMutation.mutateAsync({ data: newGift });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/gifts'] });
       setIsCreateOpen(false);
-    } catch (e) {
-      console.error(e);
-    }
+      setNewGift({ name: "", emoji: "🌹", price: 10, category: "basic" });
+    } catch {}
   };
 
   const mockGifts: Gift[] = data?.gifts || [
-    { id: "1", name: "Rose", price: 10, category: "basic" },
-    { id: "2", name: "Diamond", price: 1000, category: "luxury" },
+    { id: "1", name: "وردة", price: 10, category: "basic" },
+    { id: "2", name: "ألماس", price: 1000, category: "luxury" },
+    { id: "3", name: "كأس", price: 500, category: "premium" },
+    { id: "4", name: "تاج", price: 2000, category: "luxury" },
+    { id: "5", name: "صاروخ", price: 800, category: "premium" },
+    { id: "6", name: "فراشة", price: 50, category: "basic" },
+    { id: "7", name: "نجمة", price: 300, category: "premium" },
+    { id: "8", name: "قلب", price: 25, category: "basic" },
   ];
+
+  const getEmoji = (gift: Gift) => {
+    const idx = parseInt(gift.id) % GIFT_EMOJIS.length;
+    return GIFT_EMOJIS[idx] || "🎁";
+  };
 
   return (
     <AdminLayout>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center">
         <div className="flex items-center gap-4">
-          <div className="p-3 bg-pink-500/10 rounded-2xl">
-            <GiftIcon className="w-8 h-8 text-pink-500" />
+          <div className="p-3 bg-pink-500/10 rounded-2xl border border-pink-500/20">
+            <GiftIcon className="w-7 h-7 text-pink-400" />
           </div>
           <div>
-            <h1 className="text-3xl font-display font-bold text-white">Gift Inventory</h1>
-            <p className="text-muted-foreground mt-1">Manage virtual gifts and pricing.</p>
+            <h1 className="text-2xl font-black text-white">الهدايا الافتراضية</h1>
+            <p className="text-muted-foreground text-sm mt-0.5">إدارة الهدايا وتحديد أسعارها</p>
           </div>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-          <Plus className="w-4 h-4" /> Add Gift
+        <Button onClick={() => setIsCreateOpen(true)} className="bg-primary hover:bg-primary/90 gap-2">
+          <Plus className="w-4 h-4" /> إضافة هدية
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {mockGifts.map(gift => (
-          <Card key={gift.id} className="text-center group">
-            <CardContent className="p-6">
-              <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                <GiftIcon className="w-8 h-8 text-primary" />
+      {isLoading
+        ? <div className="h-48 flex items-center justify-center text-muted-foreground">جاري التحميل...</div>
+        : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {mockGifts.map(gift => (
+              <Card key={gift.id} className="text-center group hover:border-primary/30 transition-all duration-200">
+                <CardContent className="p-5">
+                  <div className="w-16 h-16 mx-auto mb-3 bg-gradient-to-br from-primary/10 to-accent/10 rounded-full flex items-center justify-center text-3xl group-hover:scale-110 transition-transform border border-white/5">
+                    {getEmoji(gift)}
+                  </div>
+                  <h3 className="font-bold text-white text-sm">{gift.name}</h3>
+                  <div className="flex items-center justify-center gap-1 mt-2">
+                    <Coins className="w-3.5 h-3.5 text-yellow-500" />
+                    <span className="text-yellow-400 font-bold text-sm font-mono">{gift.price}</span>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground mt-1 block">
+                    {CATEGORIES[gift.category] || gift.category}
+                  </span>
+                </CardContent>
+              </Card>
+            ))}
+
+            <button
+              onClick={() => setIsCreateOpen(true)}
+              className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed border-white/10 hover:border-primary/50 hover:bg-primary/5 transition-all group"
+            >
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Plus className="w-6 h-6 text-primary" />
               </div>
-              <h3 className="font-medium text-white">{gift.name}</h3>
-              <p className="text-yellow-500 font-mono mt-1">{gift.price} Coins</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              <span className="text-xs text-muted-foreground">هدية جديدة</span>
+            </button>
+          </div>
+        )
+      }
 
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent>
+        <DialogContent onClose={() => setIsCreateOpen(false)} dir="rtl">
           <DialogHeader>
-            <DialogTitle>Create New Gift</DialogTitle>
+            <DialogTitle>إضافة هدية جديدة</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Gift Name</label>
-              <Input 
-                value={newGift.name} 
-                onChange={e => setNewGift({...newGift, name: e.target.value})} 
-                placeholder="e.g. Sports Car"
-              />
+              <label className="text-sm font-semibold text-white">اسم الهدية</label>
+              <Input value={newGift.name} onChange={e => setNewGift({...newGift, name: e.target.value})} placeholder="مثال: ورد الربيع..." className="bg-black/30" dir="rtl" />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Price (Coins)</label>
-              <Input 
-                type="number" 
-                value={newGift.price} 
-                onChange={e => setNewGift({...newGift, price: Number(e.target.value)})} 
-              />
+              <label className="text-sm font-semibold text-white">الإيموجي</label>
+              <div className="flex gap-2 flex-wrap">
+                {GIFT_EMOJIS.map(em => (
+                  <button key={em} onClick={() => setNewGift({...newGift, emoji: em})}
+                    className={`w-9 h-9 rounded-xl text-xl flex items-center justify-center transition-all ${newGift.emoji === em ? "bg-primary/20 border-2 border-primary" : "bg-white/5 hover:bg-white/10 border border-transparent"}`}>
+                    {em}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-white">السعر (كوينز)</label>
+                <Input type="number" value={newGift.price} onChange={e => setNewGift({...newGift, price: Number(e.target.value)})} className="bg-black/30" dir="ltr" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-white">الفئة</label>
+                <select value={newGift.category} onChange={e => setNewGift({...newGift, category: e.target.value})} className="w-full h-9 px-3 rounded-xl border border-white/10 bg-black/30 text-sm text-white focus:outline-none focus:ring-1 focus:ring-primary" dir="rtl">
+                  {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-            <Button onClick={handleCreate} disabled={!newGift.name || createMutation.isPending}>Create Gift</Button>
+          <DialogFooter className="flex gap-2 justify-start">
+            <Button onClick={handleCreate} disabled={!newGift.name || createMutation.isPending} className="bg-primary hover:bg-primary/90">إضافة الهدية</Button>
+            <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>إلغاء</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

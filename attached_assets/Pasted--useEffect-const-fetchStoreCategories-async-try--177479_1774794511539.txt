@@ -1,0 +1,42 @@
+
+    useEffect(() => {
+        const fetchStoreCategories = async () => {
+            try {
+                setLoadingStoreCategories(true);
+                const response = await apiGetPublic<StoreCategoriesResponse>("/BusinessStoreCategories");
+                const statusCode = (response as any).StatusCode ?? (response as any).statusCode;
+                const data = (response as any).Data ?? (response as any).data;
+                const message = (response as any).Message ?? (response as any).message;
+                const errors = (response as any).Errors ?? (response as any).errors;
+
+                if (statusCode === 200 && Array.isArray(data)) {
+                    setStoreCategories(data);
+                } else {
+                    console.error("Failed to fetch store categories:", message, {
+                        url: `${API_BASE_URL}/BusinessStoreCategories`,
+                        statusCode,
+                        errors,
+                        raw: response,
+                    });
+                    const detail =
+                        Array.isArray(errors) && errors.length > 0
+                            ? String(errors[0])
+                            : message || getText("screens.signup.errors.failedToLoadProjectTypes", "Failed to load store categories. Please try again.");
+                    Alert.alert(getText("screens.signup.errors.fetchProjectTypesFailed", "Error"), detail);
+                }
+            } catch (error) {
+                console.error("Error fetching store categories:", error, {
+                    url: `${API_BASE_URL}/BusinessStoreCategories`,
+                });
+
+                Alert.alert(
+                    getText("screens.signup.errors.fetchProjectTypesFailed", "Error"),
+                    getText("screens.signup.errors.failedToLoadProjectTypes", "Failed to load store categories. Please try again.")
+                );
+            } finally {
+                setLoadingStoreCategories(false);
+            }
+        };
+
+        fetchStoreCategories();
+    }, [language, t]);
