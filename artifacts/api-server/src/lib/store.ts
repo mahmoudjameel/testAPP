@@ -66,6 +66,17 @@ export interface StoreNotification {
   createdAt: string;
 }
 
+export interface StoreGift {
+  id: string;
+  name: string;
+  emoji: string;
+  price: number;
+  category: "basic" | "special" | "luxury" | "premium";
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
 // ── Seed data ──────────────────────────────────────────────────────────────
 
 const seedRooms: StoreRoom[] = [
@@ -209,17 +220,39 @@ const seedNotifications: StoreNotification[] = [
   },
 ];
 
+// ── Seed gifts ────────────────────────────────────────────────────────────────
+
+const seedGifts: StoreGift[] = [
+  { id: "gift_1",  name: "قلب",     emoji: "❤️",  price: 10,   category: "basic",   isActive: true, sortOrder: 1,  createdAt: new Date().toISOString() },
+  { id: "gift_2",  name: "وردة",    emoji: "🌹",  price: 25,   category: "basic",   isActive: true, sortOrder: 2,  createdAt: new Date().toISOString() },
+  { id: "gift_3",  name: "هدية",    emoji: "🎁",  price: 50,   category: "basic",   isActive: true, sortOrder: 3,  createdAt: new Date().toISOString() },
+  { id: "gift_4",  name: "نار",     emoji: "🔥",  price: 30,   category: "basic",   isActive: true, sortOrder: 4,  createdAt: new Date().toISOString() },
+  { id: "gift_5",  name: "موسيقى",  emoji: "🎵",  price: 20,   category: "basic",   isActive: true, sortOrder: 5,  createdAt: new Date().toISOString() },
+  { id: "gift_6",  name: "كعكة",    emoji: "🎂",  price: 75,   category: "basic",   isActive: true, sortOrder: 6,  createdAt: new Date().toISOString() },
+  { id: "gift_7",  name: "تاج",     emoji: "👑",  price: 200,  category: "special", isActive: true, sortOrder: 7,  createdAt: new Date().toISOString() },
+  { id: "gift_8",  name: "ماس",     emoji: "💎",  price: 500,  category: "special", isActive: true, sortOrder: 8,  createdAt: new Date().toISOString() },
+  { id: "gift_9",  name: "فراشة",   emoji: "🦋",  price: 100,  category: "special", isActive: true, sortOrder: 9,  createdAt: new Date().toISOString() },
+  { id: "gift_10", name: "صاروخ",   emoji: "🚀",  price: 800,  category: "special", isActive: true, sortOrder: 10, createdAt: new Date().toISOString() },
+  { id: "gift_11", name: "يخت",     emoji: "⛵",  price: 2000, category: "luxury",  isActive: true, sortOrder: 11, createdAt: new Date().toISOString() },
+  { id: "gift_12", name: "سيارة",   emoji: "🚗",  price: 1000, category: "luxury",  isActive: true, sortOrder: 12, createdAt: new Date().toISOString() },
+  { id: "gift_13", name: "طائرة",   emoji: "✈️",  price: 3000, category: "luxury",  isActive: true, sortOrder: 13, createdAt: new Date().toISOString() },
+  { id: "gift_14", name: "قصر",     emoji: "🏰",  price: 5000, category: "luxury",  isActive: true, sortOrder: 14, createdAt: new Date().toISOString() },
+  { id: "gift_15", name: "نجمة",    emoji: "🌟",  price: 150,  category: "special", isActive: true, sortOrder: 15, createdAt: new Date().toISOString() },
+];
+
 // ── Store class ─────────────────────────────────────────────────────────────
 
 class InMemoryStore {
   rooms: Map<string, StoreRoom> = new Map();
   users: Map<string, StoreUser> = new Map();
   notifications: Map<string, StoreNotification> = new Map();
+  gifts: Map<string, StoreGift> = new Map();
 
   constructor() {
     seedRooms.forEach(r => this.rooms.set(r.id, r));
     seedUsers.forEach(u => this.users.set(u.id, u));
     seedNotifications.forEach(n => this.notifications.set(n.id, n));
+    seedGifts.forEach(g => this.gifts.set(g.id, g));
 
     // Keep listenerCounts alive with minor variance every 30s
     setInterval(() => {
@@ -324,6 +357,36 @@ class InMemoryStore {
 
   markAllNotificationsRead(userId: string): void {
     this.notifications.forEach(n => { if (n.userId === userId) n.isRead = true; });
+  }
+
+  // ── Gifts ─────────────────────────────────────────────────────────────────
+
+  getGifts(activeOnly = true): StoreGift[] {
+    const all = Array.from(this.gifts.values());
+    const filtered = activeOnly ? all.filter(g => g.isActive) : all;
+    return filtered.sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  getGift(id: string): StoreGift | undefined {
+    return this.gifts.get(id);
+  }
+
+  createGift(data: Omit<StoreGift, "id" | "createdAt">): StoreGift {
+    const id = "gift_" + Date.now();
+    const gift: StoreGift = { ...data, id, createdAt: new Date().toISOString() };
+    this.gifts.set(id, gift);
+    return gift;
+  }
+
+  updateGift(id: string, data: Partial<StoreGift>): StoreGift | null {
+    const gift = this.gifts.get(id);
+    if (!gift) return null;
+    Object.assign(gift, data);
+    return gift;
+  }
+
+  deleteGift(id: string): boolean {
+    return this.gifts.delete(id);
   }
 
   // ── Stats ─────────────────────────────────────────────────────────────────
