@@ -1,43 +1,45 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
-import { usersTable, profileVisitsTable, blocksTable } from "@workspace/db/schema";
-import { eq, and, not, ilike, desc, count, sql } from "drizzle-orm";
-import { generateId, formatUser, paginate, paginationMeta } from "../lib/helpers.js";
+import { db, Collections } from "../lib/firebase.js";
+import { FieldValue } from "firebase-admin/firestore";
+import { generateId, formatUser } from "../lib/helpers.js";
 import { requireAuth, AuthRequest } from "../middlewares/auth.js";
 
 const router = Router();
 
 router.get("/me", requireAuth, async (req: AuthRequest, res) => {
   try {
-    res.json(formatUser(req.user!));
-  } catch (err) {
+    const doc = await db.collection(Collections.USERS).doc(req.userId!).get();
+    if (!doc.exists) {
+      res.status(404).json({ error: "Not Found", message: "المستخدم غير موجود" });
+      return;
+    }
+    res.json(formatUser(doc.data(), doc.id));
+  } catch (err: any) {
     req.log.error({ err }, "Get profile error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to get profile" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل جلب الملف الشخصي" });
   }
 });
 
 router.put("/me", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const { displayName, bio, interests, country, latitude, longitude, photos } = req.body;
+    const { displayName, bio, interests, country, latitude, longitude, photos, fcmToken } = req.body;
+    const updates: Record<string, any> = { updatedAt: FieldValue.serverTimestamp() };
 
-    const [updated] = await db.update(usersTable)
-      .set({
-        ...(displayName && { displayName }),
-        ...(bio !== undefined && { bio }),
-        ...(interests && { interests }),
-        ...(country && { country }),
-        ...(latitude !== undefined && { latitude }),
-        ...(longitude !== undefined && { longitude }),
-        ...(photos && { photos }),
-        updatedAt: new Date(),
-      })
-      .where(eq(usersTable.id, req.userId!))
-      .returning();
+    if (displayName !== undefined) updates.displayName = displayName;
+    if (bio !== undefined) updates.bio = bio;
+    if (interests !== undefined) updates.interests = interests;
+    if (country !== undefined) updates.country = country;
+    if (latitude !== undefined) updates.latitude = latitude;
+    if (longitude !== undefined) updates.longitude = longitude;
+    if (photos !== undefined) updates.photos = photos;
+    if (fcmToken !== undefined) updates.fcmToken = fcmToken;
 
-    res.json(formatUser(updated));
-  } catch (err) {
+    await db.collection(Collections.USERS).doc(req.userId!).update(updates);
+    const updated = await db.collection(Collections.USERS).doc(req.userId!).get();
+    res.json(formatUser(updated.data(), updated.id));
+  } catch (err: any) {
     req.log.error({ err }, "Update profile error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to update profile" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل تحديث الملف الشخصي" });
   }
 });
 
@@ -45,42 +47,36 @@ router.get("/discover", requireAuth, async (req: AuthRequest, res) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 20;
-    const { offset } = paginate(page, limit);
     const gender = req.query.gender as string;
     const country = req.query.country as string;
     const vipOnly = req.query.vipOnly === "true";
 
-    const conditions = [
-      not(eq(usersTable.id, req.userId!)),
-      eq(usersTable.isBanned, false),
-    ];
+    let query = db.collection(Collections.USERS)
+      .where("isBanned", "==", false)
+      .orderBy("isOnline", "desc")
+      .limit(limit + page * limit);
 
-    if (gender && gender !== "all") {
-      conditions.push(eq(usersTable.gender, gender as any));
-    }
-    if (country) {
-      conditions.push(eq(usersTable.country, country));
-    }
-    if (vipOnly) {
-      conditions.push(not(eq(usersTable.vipLevel, "none")));
-    }
+    const snap = await query.get();
+    let users = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter((u: any) => {
+        if (u.id === req.userId) return false;
+        if (gender && gender !== "all" && u.gender !== gender) return false;
+        if (country && u.country !== country) return false;
+        if (vipOnly && u.vipLevel === "none") return false;
+        return true;
+      });
 
-    const users = await db.select().from(usersTable)
-      .where(and(...conditions))
-      .orderBy(desc(usersTable.isOnline), desc(usersTable.createdAt))
-      .limit(limit)
-      .offset(offset);
-
-    const [{ total }] = await db.select({ total: count() }).from(usersTable)
-      .where(and(...conditions));
+    const total = users.length;
+    users = users.slice((page - 1) * limit, page * limit);
 
     res.json({
-      users: users.map(formatUser),
-      meta: paginationMeta(total, page, limit),
+      users: users.map((u: any) => formatUser(u, u.id)),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
-  } catch (err) {
+  } catch (err: any) {
     req.log.error({ err }, "Discover error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to discover users" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل جلب المستخدمين" });
   }
 });
 
@@ -88,48 +84,43 @@ router.get("/visitors", requireAuth, async (req: AuthRequest, res) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 20;
-    const { offset } = paginate(page, limit);
 
-    const visits = await db.select({
-      visitor: usersTable,
-      visitedAt: profileVisitsTable.createdAt,
-    })
-      .from(profileVisitsTable)
-      .innerJoin(usersTable, eq(usersTable.id, profileVisitsTable.visitorId))
-      .where(eq(profileVisitsTable.visitedId, req.userId!))
-      .orderBy(desc(profileVisitsTable.createdAt))
+    const snap = await db.collection(Collections.PROFILE_VISITS)
+      .where("visitedId", "==", req.userId)
+      .orderBy("createdAt", "desc")
       .limit(limit)
-      .offset(offset);
+      .offset((page - 1) * limit)
+      .get();
 
-    const [{ total }] = await db.select({ total: count() })
-      .from(profileVisitsTable)
-      .where(eq(profileVisitsTable.visitedId, req.userId!));
+    const visitorIds = snap.docs.map(d => d.data().visitorId);
+    const users = await Promise.all(
+      visitorIds.map(id => db.collection(Collections.USERS).doc(id).get())
+    );
+
+    const total = (await db.collection(Collections.PROFILE_VISITS)
+      .where("visitedId", "==", req.userId).count().get()).data().count;
 
     res.json({
-      users: visits.map(v => formatUser(v.visitor)),
-      meta: paginationMeta(total, page, limit),
+      users: users.filter(u => u.exists).map(u => formatUser(u.data(), u.id)),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
-  } catch (err) {
+  } catch (err: any) {
     req.log.error({ err }, "Visitors error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to get visitors" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل جلب الزوار" });
   }
 });
 
 router.get("/:userId", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const user = await db.query.usersTable.findFirst({
-      where: eq(usersTable.id, req.params.userId),
-    });
-
-    if (!user) {
-      res.status(404).json({ error: "Not Found", message: "User not found" });
+    const doc = await db.collection(Collections.USERS).doc(req.params.userId).get();
+    if (!doc.exists) {
+      res.status(404).json({ error: "Not Found", message: "المستخدم غير موجود" });
       return;
     }
-
-    res.json(formatUser(user));
-  } catch (err) {
+    res.json(formatUser(doc.data(), doc.id));
+  } catch (err: any) {
     req.log.error({ err }, "Get user error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to get user" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل جلب المستخدم" });
   }
 });
 
@@ -139,41 +130,30 @@ router.post("/:userId/visit", requireAuth, async (req: AuthRequest, res) => {
       res.json({ success: true });
       return;
     }
-
-    await db.insert(profileVisitsTable).values({
-      id: generateId(),
-      visitorId: req.userId!,
+    await db.collection(Collections.PROFILE_VISITS).add({
+      visitorId: req.userId,
       visitedId: req.params.userId,
+      createdAt: FieldValue.serverTimestamp(),
     });
-
-    res.json({ success: true, message: "Visit recorded" });
-  } catch (err) {
+    res.json({ success: true, message: "تم تسجيل الزيارة" });
+  } catch (err: any) {
     req.log.error({ err }, "Visit error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to record visit" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل تسجيل الزيارة" });
   }
 });
 
 router.post("/block/:userId", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const existing = await db.query.blocksTable.findFirst({
-      where: and(
-        eq(blocksTable.blockerId, req.userId!),
-        eq(blocksTable.blockedId, req.params.userId),
-      ),
+    const blockId = `${req.userId}_${req.params.userId}`;
+    await db.collection(Collections.BLOCKS).doc(blockId).set({
+      blockerId: req.userId,
+      blockedId: req.params.userId,
+      createdAt: FieldValue.serverTimestamp(),
     });
-
-    if (!existing) {
-      await db.insert(blocksTable).values({
-        id: generateId(),
-        blockerId: req.userId!,
-        blockedId: req.params.userId,
-      });
-    }
-
-    res.json({ success: true, message: "User blocked" });
-  } catch (err) {
+    res.json({ success: true, message: "تم حظر المستخدم" });
+  } catch (err: any) {
     req.log.error({ err }, "Block error");
-    res.status(500).json({ error: "Internal Server Error", message: "Failed to block user" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل حظر المستخدم" });
   }
 });
 

@@ -24,3 +24,13 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+FIREBASE_API_KEY = "AIzaSyDfk1FLqIyOlt_tujHMf-NwZLVHmSXm6I8"
+FIREBASE_AUTH_DOMAIN = "njik.sa"
+FIREBASE_PROJECT_ID = "njik-app"
+FIREBASE_STORAGE_BUCKET = "njik-app.appspot.com"
+FIREBASE_MESSAGING_SENDER_ID = "731458785436"
+FIREBASE_APP_ID = "1:731458785436:web:8e015a514202067b7e9d59"

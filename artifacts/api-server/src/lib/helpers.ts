@@ -1,4 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+
+export { FieldValue, Timestamp };
 
 export function generateId(): string {
   return uuidv4();
@@ -23,37 +26,60 @@ export function calcAge(birthdate: string): number {
   const now = new Date();
   let age = now.getFullYear() - birth.getFullYear();
   const m = now.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
-    age--;
-  }
+  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
   return age;
 }
 
-export function formatUser(user: any) {
+export function formatUser(data: any, id?: string) {
+  const uid = id || data.id || data.uid;
   return {
-    id: user.id,
-    displayName: user.displayName,
-    gender: user.gender,
-    age: user.birthdate ? calcAge(user.birthdate) : undefined,
-    birthdate: user.birthdate,
-    country: user.country,
-    bio: user.bio,
-    photos: user.photos || [],
-    interests: user.interests || [],
-    isVerified: user.isVerified,
-    isOnline: user.isOnline,
-    lastSeen: user.lastSeen,
-    vipLevel: user.vipLevel || "none",
-    coins: user.coins || 0,
-    pearls: user.pearls || 0,
-    diamonds: user.diamonds || 0,
-    level: user.level || 1,
-    chatLevel: user.chatLevel || 0,
-    isBanned: user.isBanned || false,
-    latitude: user.latitude,
-    longitude: user.longitude,
-    role: user.role || "user",
-    agencyId: user.agencyId,
-    createdAt: user.createdAt,
+    id: uid,
+    displayName: data.displayName || "",
+    gender: data.gender || "male",
+    age: data.birthdate ? calcAge(data.birthdate) : undefined,
+    birthdate: data.birthdate,
+    country: data.country || "",
+    bio: data.bio || "",
+    photos: data.photos || [],
+    interests: data.interests || [],
+    isVerified: data.isVerified || false,
+    isOnline: data.isOnline || false,
+    lastSeen: data.lastSeen?.toDate?.() || data.lastSeen || null,
+    vipLevel: data.vipLevel || "none",
+    coins: data.coins || 0,
+    pearls: data.pearls || 0,
+    diamonds: data.diamonds || 0,
+    level: data.level || 1,
+    chatLevel: data.chatLevel || 0,
+    isBanned: data.isBanned || false,
+    latitude: data.latitude || null,
+    longitude: data.longitude || null,
+    role: data.role || "user",
+    agencyId: data.agencyId || null,
+    createdAt: data.createdAt?.toDate?.() || data.createdAt || null,
   };
+}
+
+export function formatDoc(doc: FirebaseFirestore.DocumentSnapshot) {
+  if (!doc.exists) return null;
+  return { id: doc.id, ...doc.data() };
+}
+
+export function serializeDoc(doc: FirebaseFirestore.DocumentSnapshot) {
+  if (!doc.exists) return null;
+  const data = doc.data()!;
+  // Convert Timestamps to ISO strings
+  const serialized: Record<string, any> = { id: doc.id };
+  for (const [key, val] of Object.entries(data)) {
+    if (val && typeof val === "object" && val.constructor?.name === "Timestamp") {
+      serialized[key] = (val as Timestamp).toDate().toISOString();
+    } else {
+      serialized[key] = val;
+    }
+  }
+  return serialized;
+}
+
+export function now() {
+  return FieldValue.serverTimestamp();
 }

@@ -73,5 +73,9 @@
     "vite": "catalog:",
     "wouter": "^3.3.5",
     "zod": "catalog:"
+  },
+  "dependencies": {
+    "@tanstack/react-table": "^8.21.3",
+    "firebase": "^12.11.0"
   }
 }

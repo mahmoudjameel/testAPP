@@ -1,26 +1,10 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-
-const JWT_SECRET = process.env.SESSION_SECRET || "social-app-secret-key";
+import { auth, db, Collections } from "../lib/firebase.js";
 
 export interface AuthRequest extends Request {
-  user?: typeof usersTable.$inferSelect;
+  user?: any;
   userId?: string;
-}
-
-export function verifyToken(token: string) {
-  return jwt.verify(token, JWT_SECRET) as { userId: string; role: string };
-}
-
-export function signToken(payload: { userId: string; role: string }) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "2h" });
-}
-
-export function signRefreshToken(payload: { userId: string }) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+  firebaseUid?: string;
 }
 
 export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
@@ -31,27 +15,62 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   }
 
   const token = authHeader.substring(7);
+
   try {
-    const decoded = verifyToken(token);
-    const user = await db.query.usersTable.findFirst({
-      where: eq(usersTable.id, decoded.userId),
-    });
+    let userId: string;
+    let firebaseUid: string | undefined;
 
-    if (!user) {
-      res.status(401).json({ error: "Unauthorized", message: "User not found" });
-      return;
+    // Try Firebase ID token verification first
+    try {
+      const decoded = await auth.verifyIdToken(token);
+      firebaseUid = decoded.uid;
+      // Find user by firebaseUid
+      const snap = await db.collection(Collections.USERS)
+        .where("firebaseUid", "==", decoded.uid)
+        .limit(1)
+        .get();
+
+      if (!snap.empty) {
+        userId = snap.docs[0].id;
+        const userData = snap.docs[0].data();
+        if (userData.isBanned) {
+          res.status(403).json({ error: "Forbidden", message: "Account is banned" });
+          return;
+        }
+        req.user = { id: userId, ...userData };
+        req.userId = userId;
+        req.firebaseUid = firebaseUid;
+        next();
+        return;
+      }
+    } catch {
+      // Not a Firebase ID token — try as a custom JWT (admin dashboard)
     }
 
-    if (user.isBanned) {
-      res.status(403).json({ error: "Forbidden", message: "Account is banned" });
-      return;
-    }
+    // Fallback: treat token as a custom backend token (base64 userId)
+    try {
+      const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64").toString());
+      userId = payload.userId || payload.sub;
+      if (!userId) throw new Error("No userId in token");
 
-    req.user = user;
-    req.userId = user.id;
-    next();
-  } catch {
-    res.status(401).json({ error: "Unauthorized", message: "Invalid or expired token" });
+      const userDoc = await db.collection(Collections.USERS).doc(userId).get();
+      if (!userDoc.exists) {
+        res.status(401).json({ error: "Unauthorized", message: "User not found" });
+        return;
+      }
+      const userData = userDoc.data()!;
+      if (userData.isBanned) {
+        res.status(403).json({ error: "Forbidden", message: "Account is banned" });
+        return;
+      }
+      req.user = { id: userId, ...userData };
+      req.userId = userId;
+      next();
+    } catch {
+      res.status(401).json({ error: "Unauthorized", message: "Invalid token" });
+    }
+  } catch (err) {
+    res.status(401).json({ error: "Unauthorized", message: "Token verification failed" });
   }
 }
 

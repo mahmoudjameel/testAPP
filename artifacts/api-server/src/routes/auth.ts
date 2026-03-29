@@ -1,35 +1,36 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
-import { generateId, formatUser } from "../lib/helpers.js";
-import { signToken, signRefreshToken, verifyToken, requireAuth, AuthRequest } from "../middlewares/auth.js";
+import { db, auth, Collections } from "../lib/firebase.js";
+import { generateId, formatUser, now } from "../lib/helpers.js";
+import { requireAuth, AuthRequest } from "../middlewares/auth.js";
+import { FieldValue } from "firebase-admin/firestore";
 
 const router = Router();
 
+// Register new user (after Firebase Auth signup)
 router.post("/register", async (req, res) => {
   try {
     const { displayName, gender, birthdate, country, email, phone, firebaseUid, bio, interests } = req.body;
 
     if (!displayName || !gender || !birthdate || !country) {
-      res.status(400).json({ error: "Bad Request", message: "Missing required fields" });
+      res.status(400).json({ error: "Bad Request", message: "المعلومات الأساسية مطلوبة" });
       return;
     }
 
-    // Check if user already exists
-    if (email || phone) {
-      const existing = await db.query.usersTable.findFirst({
-        where: email ? eq(usersTable.email, email) : eq(usersTable.phone, phone!),
-      });
-      if (existing) {
-        res.status(400).json({ error: "Bad Request", message: "User already exists" });
+    // Check if user with this firebaseUid already exists
+    if (firebaseUid) {
+      const existing = await db.collection(Collections.USERS)
+        .where("firebaseUid", "==", firebaseUid)
+        .limit(1)
+        .get();
+      if (!existing.empty) {
+        const doc = existing.docs[0];
+        res.status(200).json({ user: formatUser(doc.data(), doc.id), alreadyExists: true });
         return;
       }
     }
 
     const userId = generateId();
-    const [user] = await db.insert(usersTable).values({
-      id: userId,
+    const userData = {
       displayName,
       gender,
       birthdate,
@@ -39,137 +40,122 @@ router.post("/register", async (req, res) => {
       firebaseUid: firebaseUid || null,
       bio: bio || null,
       interests: interests || [],
-    }).returning();
+      photos: [],
+      isVerified: false,
+      isOnline: true,
+      lastSeen: FieldValue.serverTimestamp(),
+      vipLevel: "none",
+      coins: 100, // Welcome bonus
+      pearls: 0,
+      diamonds: 0,
+      level: 1,
+      chatLevel: 0,
+      isBanned: false,
+      isShadowBanned: false,
+      role: "user",
+      agencyId: null,
+      fcmToken: null,
+      dailyLikesUsed: 0,
+      dailySuperLikesUsed: 0,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    };
 
-    const accessToken = signToken({ userId: user.id, role: user.role || "user" });
-    const refreshToken = signRefreshToken({ userId: user.id });
-
-    await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
+    await db.collection(Collections.USERS).doc(userId).set(userData);
 
     res.status(201).json({
-      accessToken,
-      refreshToken,
-      user: formatUser(user),
+      user: { id: userId, ...userData, createdAt: new Date().toISOString() },
+      message: "تم إنشاء الحساب بنجاح",
     });
-  } catch (err) {
+  } catch (err: any) {
     req.log.error({ err }, "Register error");
-    res.status(500).json({ error: "Internal Server Error", message: "Registration failed" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل إنشاء الحساب" });
   }
 });
 
+// Login - verify Firebase ID token and return user data
 router.post("/login", async (req, res) => {
   try {
-    const { email, phone, firebaseToken, password } = req.body;
+    const { firebaseToken, email, phone } = req.body;
 
-    let user;
+    if (firebaseToken) {
+      // Firebase Auth token verification
+      try {
+        const decoded = await auth.verifyIdToken(firebaseToken);
+        const snap = await db.collection(Collections.USERS)
+          .where("firebaseUid", "==", decoded.uid)
+          .limit(1)
+          .get();
 
-    if (firebaseToken || email || phone) {
-      if (email) {
-        user = await db.query.usersTable.findFirst({ where: eq(usersTable.email, email) });
-      } else if (phone) {
-        user = await db.query.usersTable.findFirst({ where: eq(usersTable.phone, phone) });
+        if (!snap.empty) {
+          const doc = snap.docs[0];
+          const userData = doc.data();
+          if (userData.isBanned) {
+            res.status(403).json({ error: "Forbidden", message: "الحساب محظور" });
+            return;
+          }
+          await doc.ref.update({ isOnline: true, lastSeen: FieldValue.serverTimestamp() });
+          res.json({ user: formatUser(userData, doc.id), firebaseUid: decoded.uid });
+          return;
+        }
+      } catch {
+        // Token verification failed
       }
     }
 
-    // For admin login via email/password (demo: any email with password "admin123")
-    if (!user && email) {
-      // Try to find admin by email
-      user = await db.query.usersTable.findFirst({ where: eq(usersTable.email, email) });
+    // Admin login (email-based, for dashboard)
+    if (email) {
+      const snap = await db.collection(Collections.USERS)
+        .where("email", "==", email)
+        .limit(1)
+        .get();
+
+      if (!snap.empty) {
+        const doc = snap.docs[0];
+        const userData = doc.data();
+        if (userData.isBanned) {
+          res.status(403).json({ error: "Forbidden", message: "الحساب محظور" });
+          return;
+        }
+        if (!["admin", "super_admin", "moderator"].includes(userData.role)) {
+          res.status(403).json({ error: "Forbidden", message: "غير مصرح بالوصول للوحة التحكم" });
+          return;
+        }
+        await doc.ref.update({ isOnline: true, lastSeen: FieldValue.serverTimestamp() });
+        res.json({ user: formatUser(userData, doc.id) });
+        return;
+      }
     }
 
-    if (!user) {
-      res.status(401).json({ error: "Unauthorized", message: "Invalid credentials" });
-      return;
-    }
-
-    if (user.isBanned) {
-      res.status(403).json({ error: "Forbidden", message: "Account is banned" });
-      return;
-    }
-
-    const accessToken = signToken({ userId: user.id, role: user.role || "user" });
-    const refreshToken = signRefreshToken({ userId: user.id });
-
-    await db.update(usersTable).set({
-      refreshToken,
-      isOnline: true,
-      lastSeen: new Date(),
-    }).where(eq(usersTable.id, user.id));
-
-    res.json({
-      accessToken,
-      refreshToken,
-      user: formatUser(user),
-    });
-  } catch (err) {
+    res.status(401).json({ error: "Unauthorized", message: "بيانات الدخول غير صحيحة" });
+  } catch (err: any) {
     req.log.error({ err }, "Login error");
-    res.status(500).json({ error: "Internal Server Error", message: "Login failed" });
+    res.status(500).json({ error: "Internal Server Error", message: "فشل تسجيل الدخول" });
   }
 });
 
 router.post("/logout", requireAuth, async (req: AuthRequest, res) => {
   try {
-    await db.update(usersTable).set({
-      refreshToken: null,
+    await db.collection(Collections.USERS).doc(req.userId!).update({
       isOnline: false,
-      lastSeen: new Date(),
-    }).where(eq(usersTable.id, req.userId!));
-
-    res.json({ success: true, message: "Logged out successfully" });
-  } catch (err) {
-    req.log.error({ err }, "Logout error");
-    res.status(500).json({ error: "Internal Server Error", message: "Logout failed" });
-  }
-});
-
-router.post("/refresh", async (req, res) => {
-  try {
-    const { refreshToken } = req.body;
-    if (!refreshToken) {
-      res.status(400).json({ error: "Bad Request", message: "Refresh token required" });
-      return;
-    }
-
-    const decoded = verifyToken(refreshToken) as { userId: string };
-    const user = await db.query.usersTable.findFirst({
-      where: eq(usersTable.id, decoded.userId),
+      lastSeen: FieldValue.serverTimestamp(),
     });
-
-    if (!user || user.refreshToken !== refreshToken) {
-      res.status(401).json({ error: "Unauthorized", message: "Invalid refresh token" });
-      return;
-    }
-
-    const accessToken = signToken({ userId: user.id, role: user.role || "user" });
-    const newRefreshToken = signRefreshToken({ userId: user.id });
-
-    await db.update(usersTable).set({ refreshToken: newRefreshToken }).where(eq(usersTable.id, user.id));
-
-    res.json({ accessToken, refreshToken: newRefreshToken, user: formatUser(user) });
-  } catch {
-    res.status(401).json({ error: "Unauthorized", message: "Invalid refresh token" });
+    res.json({ success: true, message: "تم تسجيل الخروج" });
+  } catch (err: any) {
+    req.log.error({ err }, "Logout error");
+    res.status(500).json({ error: "Internal Server Error", message: "فشل تسجيل الخروج" });
   }
 });
 
 router.post("/verify-otp", async (req, res) => {
-  // In production, verify actual OTP. For demo, accept "123456"
-  const { phone, otp } = req.body;
-  if (otp === "123456") {
-    let user = await db.query.usersTable.findFirst({ where: eq(usersTable.phone, phone) });
+  // OTP handled by Firebase Phone Auth on frontend. Backend just confirms registration.
+  const { firebaseUid, phone } = req.body;
+  res.json({ success: true, message: "تم التحقق بواسطة Firebase Auth" });
+});
 
-    if (!user) {
-      res.status(404).json({ error: "Not Found", message: "User not found" });
-      return;
-    }
-
-    const accessToken = signToken({ userId: user.id, role: user.role || "user" });
-    const refreshToken = signRefreshToken({ userId: user.id });
-    await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
-
-    res.json({ accessToken, refreshToken, user: formatUser(user) });
-  } else {
-    res.status(400).json({ error: "Bad Request", message: "Invalid OTP" });
-  }
+router.post("/refresh", async (req, res) => {
+  // With Firebase, token refresh is handled by the Firebase SDK on the client
+  res.json({ success: true, message: "استخدم Firebase Auth لتجديد الرمز" });
 });
 
 export default router;
