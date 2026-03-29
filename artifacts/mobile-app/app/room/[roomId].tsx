@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import { useAuth } from "@/contexts/AuthContext";
 import Colors from "@/constants/colors";
 import { api } from "@/lib/api";
+import { InterstitialAd } from "@/components/InterstitialAd";
 
 const { width: W, height: H } = Dimensions.get("window");
 
@@ -119,6 +120,7 @@ export default function RoomScreen() {
   const [showGifts, setShowGifts] = useState(false);
   const [flyGifts, setFlyGifts] = useState<{ id: string; emoji: string; anim: Animated.Value }[]>([]);
   const [listenerCount, setListenerCount] = useState(0);
+  const [showEntryAd, setShowEntryAd] = useState(true);
   const msgListRef = useRef<FlatList>(null);
 
   const MOCK_ROOM: any = {
@@ -381,13 +383,21 @@ export default function RoomScreen() {
             </ScrollView>
             <View style={styles.walletRow}>
               <Text style={styles.walletText}>رصيدك: 💰 {user?.coins || 100}</Text>
-              <TouchableOpacity style={styles.topUpBtn}>
+              <TouchableOpacity style={styles.topUpBtn} onPress={() => router.push("/wallet" as any)}>
                 <Text style={styles.topUpText}>شحن رصيد</Text>
               </TouchableOpacity>
             </View>
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Entry interstitial ad */}
+      <InterstitialAd
+        visible={showEntryAd}
+        type="fullscreen"
+        showSkipAfter={5}
+        onClose={() => setShowEntryAd(false)}
+      />
     </View>
   );
 }
