@@ -14,6 +14,8 @@ import notificationsRouter from "./notifications.js";
 import agenciesRouter from "./agencies.js";
 import gamesRouter from "./games.js";
 import adminRouter from "./admin.js";
+import storiesRouter from "./stories.js";
+import followsRouter from "./follows.js";
 
 const router: IRouter = Router();
 
@@ -32,5 +34,7 @@ router.use("/notifications", notificationsRouter);
 router.use("/agencies", agenciesRouter);
 router.use("/games", gamesRouter);
 router.use("/admin", adminRouter);
+router.use("/stories", storiesRouter);
+router.use("/follows", followsRouter);
 
 export default router;

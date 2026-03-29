@@ -16,6 +16,8 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { AppProvider } from "@/contexts/AppContext";
 import { NotificationsProvider } from "@/contexts/NotificationsContext";
 import { ChatLevelProvider } from "@/contexts/ChatLevelContext";
+import { StoriesProvider } from "@/contexts/StoriesContext";
+import { FollowProvider } from "@/contexts/FollowContext";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -65,11 +67,15 @@ export default function RootLayout() {
             <AppProvider>
               <NotificationsProvider>
                 <ChatLevelProvider>
-                  <GestureHandlerRootView>
-                    <KeyboardProvider>
-                      <RootLayoutNav />
-                    </KeyboardProvider>
-                  </GestureHandlerRootView>
+                  <StoriesProvider>
+                    <FollowProvider>
+                      <GestureHandlerRootView>
+                        <KeyboardProvider>
+                          <RootLayoutNav />
+                        </KeyboardProvider>
+                      </GestureHandlerRootView>
+                    </FollowProvider>
+                  </StoriesProvider>
                 </ChatLevelProvider>
               </NotificationsProvider>
             </AppProvider>

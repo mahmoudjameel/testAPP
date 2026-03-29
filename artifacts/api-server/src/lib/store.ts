@@ -77,6 +77,22 @@ export interface StoreGift {
   createdAt: string;
 }
 
+export interface StoreStory {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorPhoto: string;
+  authorVipLevel?: string;
+  mediaUrl: string;
+  mediaType: "image" | "video";
+  caption?: string;
+  duration: number;
+  viewedBy: string[];
+  viewCount: number;
+  createdAt: string;
+  expiresAt: string;
+}
+
 // ── Seed data ──────────────────────────────────────────────────────────────
 
 const seedRooms: StoreRoom[] = [
@@ -389,6 +405,105 @@ class InMemoryStore {
     return this.gifts.delete(id);
   }
 
+  // ── Stories ───────────────────────────────────────────────────────────────
+
+  private stories: Map<string, StoreStory> = new Map(
+    (() => {
+      const now = Date.now();
+      const seedStories: StoreStory[] = [
+        {
+          id: "story_s1", authorId: "user_1", authorName: "سارة", authorPhoto: "https://picsum.photos/400/600?random=11",
+          authorVipLevel: "gold", mediaUrl: "https://picsum.photos/400/700?random=201", mediaType: "image",
+          caption: "صباح الخير ☀️", duration: 5, viewedBy: [], viewCount: 12,
+          createdAt: new Date(now - 3600000).toISOString(), expiresAt: new Date(now + 72000000).toISOString(),
+        },
+        {
+          id: "story_s2", authorId: "user_3", authorName: "ريم", authorPhoto: "https://picsum.photos/400/600?random=33",
+          authorVipLevel: "platinum", mediaUrl: "https://picsum.photos/400/700?random=202", mediaType: "image",
+          caption: "🎨 مشروعي الجديد", duration: 5, viewedBy: [], viewCount: 45,
+          createdAt: new Date(now - 7200000).toISOString(), expiresAt: new Date(now + 68400000).toISOString(),
+        },
+        {
+          id: "story_s3", authorId: "user_4", authorName: "لمى", authorPhoto: "https://picsum.photos/400/600?random=44",
+          authorVipLevel: "none", mediaUrl: "https://picsum.photos/400/700?random=203", mediaType: "image",
+          caption: "يوم رائع 🌸", duration: 5, viewedBy: [], viewCount: 8,
+          createdAt: new Date(now - 1800000).toISOString(), expiresAt: new Date(now + 79200000).toISOString(),
+        },
+        {
+          id: "story_s4", authorId: "user_1", authorName: "سارة", authorPhoto: "https://picsum.photos/400/600?random=11",
+          authorVipLevel: "gold", mediaUrl: "https://picsum.photos/400/700?random=204", mediaType: "image",
+          caption: "حياة جميلة 💖", duration: 5, viewedBy: [], viewCount: 7,
+          createdAt: new Date(now - 900000).toISOString(), expiresAt: new Date(now + 80100000).toISOString(),
+        },
+      ];
+      return seedStories.map(s => [s.id, s] as [string, StoreStory]);
+    })()
+  );
+
+  getActiveStories(authorIds: string[]): StoreStory[] {
+    const now = new Date().toISOString();
+    const result: StoreStory[] = [];
+    this.stories.forEach(s => {
+      if (authorIds.includes(s.authorId) && s.expiresAt > now) {
+        result.push(s);
+      }
+    });
+    return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  addStory(story: StoreStory): void {
+    this.stories.set(story.id, story);
+  }
+
+  markStoryViewed(storyId: string, viewerId: string): void {
+    const s = this.stories.get(storyId);
+    if (!s) return;
+    if (!s.viewedBy.includes(viewerId)) {
+      s.viewedBy.push(viewerId);
+      s.viewCount++;
+    }
+  }
+
+  deleteStory(storyId: string, authorId: string): boolean {
+    const s = this.stories.get(storyId);
+    if (!s || s.authorId !== authorId) return false;
+    return this.stories.delete(storyId);
+  }
+
+  // ── Follows ───────────────────────────────────────────────────────────────
+
+  // followerId -> Set of followingIds
+  private followMap: Map<string, Set<string>> = new Map([
+    ["user_2", new Set(["user_1", "user_3"])],
+    ["user_4", new Set(["user_1", "user_3"])],
+    ["user_5", new Set(["user_1"])],
+  ]);
+
+  follow(followerId: string, followingId: string): void {
+    if (!this.followMap.has(followerId)) this.followMap.set(followerId, new Set());
+    this.followMap.get(followerId)!.add(followingId);
+  }
+
+  unfollow(followerId: string, followingId: string): void {
+    this.followMap.get(followerId)?.delete(followingId);
+  }
+
+  getFollowing(userId: string): string[] {
+    return Array.from(this.followMap.get(userId) || []);
+  }
+
+  getFollowers(userId: string): string[] {
+    const followers: string[] = [];
+    this.followMap.forEach((following, followerId) => {
+      if (following.has(userId)) followers.push(followerId);
+    });
+    return followers;
+  }
+
+  isFollowing(followerId: string, followingId: string): boolean {
+    return this.followMap.get(followerId)?.has(followingId) || false;
+  }
+
   // ── Stats ─────────────────────────────────────────────────────────────────
 
   getStats() {
@@ -423,4 +538,6 @@ class InMemoryStore {
   }
 }
 
-export const store = new InMemoryStore();
+export const inMemoryStore = new InMemoryStore();
+/** @deprecated use inMemoryStore */
+export const store = inMemoryStore;

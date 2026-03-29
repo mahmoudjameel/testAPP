@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import {
-  Animated, Dimensions, FlatList, Image, Modal, Platform,
+  Animated, Dimensions, Image, Modal, Platform,
   ScrollView, StyleSheet, Text, TouchableOpacity, View,
   ActivityIndicator, TextInput,
 } from "react-native";
@@ -12,6 +12,9 @@ import { UserCard } from "@/components/UserCard";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotifications } from "@/contexts/NotificationsContext";
+import { useStories, type UserStoryGroup } from "@/contexts/StoriesContext";
+import { StoryViewer } from "@/components/StoryViewer";
+import { AddStoryModal } from "@/components/AddStoryModal";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -75,12 +78,16 @@ export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { unreadCount } = useNotifications();
+  const { storyGroups, markViewed, addStory, deleteStory, viewedIds, loading: storiesLoading } = useStories();
 
   const [allUsers, setAllUsers] = useState(ALL_USERS);
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER);
   const [pendingFilter, setPendingFilter] = useState<FilterState>(DEFAULT_FILTER);
   const [showFilter, setShowFilter] = useState(false);
   const [showMatch, setShowMatch] = useState<{ name: string; photo: string } | null>(null);
+  const [storyViewerOpen, setStoryViewerOpen] = useState(false);
+  const [storyGroupIdx, setStoryGroupIdx] = useState(0);
+  const [showAddStory, setShowAddStory] = useState(false);
   const matchAnim = useRef(new Animated.Value(0)).current;
 
   const visibleUsers = applyFilter(allUsers, filter);
@@ -153,31 +160,16 @@ export default function DiscoverScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ── Online users strip ─────────────────────────────────────────── */}
-      <ScrollView
-        horizontal showsHorizontalScrollIndicator={false}
-        style={styles.onlineStrip}
-        contentContainerStyle={styles.onlineStripContent}
-      >
-        {ONLINE_USERS.map(u => (
-          <TouchableOpacity
-            key={u.id}
-            style={styles.onlineItem}
-            onPress={() => router.push(`/user/${u.id}` as any)}
-          >
-            <View style={styles.onlineAvatarWrap}>
-              <Image source={{ uri: u.photos[0] }} style={styles.onlineAvatar} />
-              <LinearGradient
-                colors={[Colors.primary, Colors.secondary]}
-                style={styles.onlineBorder}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              />
-              <View style={styles.onlineDot} />
-            </View>
-            <Text style={styles.onlineName} numberOfLines={1}>{u.displayName}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      {/* ── Stories strip ────────────────────────────────────────────────── */}
+      <StoriesStrip
+        groups={storyGroups}
+        loading={storiesLoading}
+        viewedIds={viewedIds}
+        currentUserId={user?.id}
+        currentUserPhoto={user?.photos?.[0]}
+        onOpenGroup={idx => { setStoryGroupIdx(idx); setStoryViewerOpen(true); }}
+        onAddStory={() => setShowAddStory(true)}
+      />
 
       {/* ── Live streams strip ─────────────────────────────────────────── */}
       <View style={styles.liveSection}>
@@ -186,7 +178,7 @@ export default function DiscoverScreen() {
             <View style={styles.liveSectionDot} />
             <Text style={styles.liveSectionTitle}>بث مباشر</Text>
           </View>
-          <TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/(tabs)/live" as any)}>
             <Text style={styles.liveSectionMore}>عرض الكل</Text>
           </TouchableOpacity>
         </View>
@@ -298,7 +290,111 @@ export default function DiscoverScreen() {
         onClose={() => setShowFilter(false)}
         onReset={() => setPendingFilter(DEFAULT_FILTER)}
       />
+
+      {/* ── Story Viewer ─────────────────────────────────────────────────── */}
+      <StoryViewer
+        groups={storyGroups}
+        initialGroupIndex={storyGroupIdx}
+        visible={storyViewerOpen}
+        onClose={() => setStoryViewerOpen(false)}
+        onMarkViewed={markViewed}
+        onDeleteStory={storyId => deleteStory(storyId)}
+        currentUserId={user?.id}
+      />
+
+      {/* ── Add Story Modal ──────────────────────────────────────────────── */}
+      <AddStoryModal
+        visible={showAddStory}
+        onClose={() => setShowAddStory(false)}
+        onSubmit={addStory}
+      />
     </View>
+  );
+}
+
+// ── Stories Strip ────────────────────────────────────────────────────────────
+
+interface StoriesStripProps {
+  groups: UserStoryGroup[];
+  loading: boolean;
+  viewedIds: Set<string>;
+  currentUserId?: string;
+  currentUserPhoto?: string;
+  onOpenGroup: (idx: number) => void;
+  onAddStory: () => void;
+}
+
+function StoriesStrip({
+  groups, loading, viewedIds, currentUserId, currentUserPhoto, onOpenGroup, onAddStory,
+}: StoriesStripProps) {
+  const hasMyStory = groups.some(g => g.authorId === currentUserId);
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.storiesStrip}
+      contentContainerStyle={styles.storiesStripContent}
+    >
+      {/* Add my story button */}
+      <TouchableOpacity style={styles.storyItem} onPress={hasMyStory ? () => onOpenGroup(0) : onAddStory}>
+        <View style={styles.addStoryWrap}>
+          {currentUserPhoto ? (
+            <Image source={{ uri: currentUserPhoto }} style={styles.addStoryAvatar} />
+          ) : (
+            <View style={[styles.addStoryAvatar, { backgroundColor: Colors.dark.surfaceAlt }]} />
+          )}
+          <LinearGradient
+            colors={hasMyStory ? [Colors.primary, Colors.secondary] : ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.05)"]}
+            style={styles.addStoryBorder}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          />
+          <View style={[styles.addStoryPlusBadge, { backgroundColor: hasMyStory ? Colors.primary : "#555" }]}>
+            <Feather name={hasMyStory ? "eye" : "plus"} size={10} color="#fff" />
+          </View>
+        </View>
+        <Text style={styles.storyName} numberOfLines={1}>{hasMyStory ? "قصتي" : "أضف قصة"}</Text>
+      </TouchableOpacity>
+
+      {/* Other users' stories */}
+      {loading && groups.length === 0 ? (
+        <View style={styles.storyLoadingWrap}>
+          <ActivityIndicator color={Colors.primary} size="small" />
+        </View>
+      ) : (
+        groups
+          .filter(g => g.authorId !== currentUserId)
+          .map((group, idx) => {
+            const realIdx = groups.indexOf(group);
+            const allViewed = !group.hasUnviewed;
+            return (
+              <TouchableOpacity key={group.authorId} style={styles.storyItem} onPress={() => onOpenGroup(realIdx)}>
+                <View style={styles.storyAvatarWrap}>
+                  <Image source={{ uri: group.authorPhoto }} style={styles.storyAvatar} />
+                  <LinearGradient
+                    colors={allViewed
+                      ? ["rgba(255,255,255,0.2)", "rgba(255,255,255,0.1)"]
+                      : group.authorVipLevel === "gold" ? ["#FFD700", "#FFA500"]
+                      : group.authorVipLevel === "platinum" ? ["#E5E4E2", "#A9A9A9"]
+                      : [Colors.primary, Colors.secondary]
+                    }
+                    style={[styles.storyBorder, allViewed && styles.storyBorderViewed]}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  />
+                  {group.stories.length > 1 && (
+                    <View style={styles.storyCountBadge}>
+                      <Text style={styles.storyCountText}>{group.stories.length}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.storyName, allViewed && styles.storyNameViewed]} numberOfLines={1}>
+                  {group.authorName}
+                </Text>
+              </TouchableOpacity>
+            );
+          })
+      )}
+    </ScrollView>
   );
 }
 
@@ -489,15 +585,27 @@ const styles = StyleSheet.create({
   notifBadge: { position: "absolute", top: -4, left: -4, backgroundColor: Colors.primary, borderRadius: 9, minWidth: 18, height: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   notifBadgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
 
-  // Online strip
-  onlineStrip: { marginTop: 4 },
-  onlineStripContent: { paddingHorizontal: 12, gap: 12, paddingVertical: 4 },
-  onlineItem: { alignItems: "center", width: 62 },
-  onlineAvatarWrap: { width: 54, height: 54, position: "relative", marginBottom: 4 },
-  onlineAvatar: { width: 50, height: 50, borderRadius: 25, position: "absolute", top: 2, left: 2, backgroundColor: Colors.dark.surfaceAlt },
-  onlineBorder: { width: 54, height: 54, borderRadius: 27, position: "absolute", top: 0, left: 0 },
-  onlineDot: { position: "absolute", bottom: 1, right: 1, width: 13, height: 13, borderRadius: 7, backgroundColor: Colors.dark.online, borderWidth: 2, borderColor: Colors.dark.background },
-  onlineName: { color: Colors.dark.textSecondary, fontSize: 11, textAlign: "center" },
+  // Stories strip
+  storiesStrip: { marginTop: 6, flexGrow: 0 },
+  storiesStripContent: { paddingHorizontal: 10, gap: 10, paddingVertical: 6 },
+  storyItem: { alignItems: "center", width: 64 },
+  storyLoadingWrap: { width: 64, height: 72, alignItems: "center", justifyContent: "center" },
+
+  // Story avatar
+  storyAvatarWrap: { width: 58, height: 58, position: "relative", marginBottom: 5 },
+  storyAvatar: { width: 52, height: 52, borderRadius: 26, position: "absolute", top: 3, left: 3, backgroundColor: Colors.dark.surfaceAlt },
+  storyBorder: { width: 58, height: 58, borderRadius: 29, position: "absolute", top: 0, left: 0 },
+  storyBorderViewed: { opacity: 0.35 },
+  storyCountBadge: { position: "absolute", bottom: 0, right: 0, backgroundColor: Colors.primary, borderRadius: 8, minWidth: 16, height: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 3, borderWidth: 1.5, borderColor: Colors.dark.background },
+  storyCountText: { color: "#fff", fontSize: 9, fontWeight: "700" },
+  storyName: { color: Colors.dark.text, fontSize: 11, textAlign: "center", fontWeight: "600" },
+  storyNameViewed: { color: Colors.dark.textMuted, fontWeight: "400" },
+
+  // Add story button
+  addStoryWrap: { width: 58, height: 58, position: "relative", marginBottom: 5 },
+  addStoryAvatar: { width: 52, height: 52, borderRadius: 26, position: "absolute", top: 3, left: 3 },
+  addStoryBorder: { width: 58, height: 58, borderRadius: 29, position: "absolute", top: 0, left: 0 },
+  addStoryPlusBadge: { position: "absolute", bottom: 0, right: 0, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: Colors.dark.background },
 
   // Active filter pills
   activePills: { marginTop: 6, marginBottom: 2 },
