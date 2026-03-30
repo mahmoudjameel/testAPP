@@ -9,7 +9,7 @@ export interface AppTheme {
 }
 
 const DEFAULT_THEME: AppTheme = {
-  appName: "نجيك",
+  appName: "لمة",
   appWebsite: "https://njik.sa",
   primaryColor: "333 100% 65%",
   accentColor: "262.1 83.3% 57.8%",

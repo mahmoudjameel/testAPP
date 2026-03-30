@@ -174,7 +174,7 @@ export default function AuthScreen() {
         <View style={{ paddingTop: Platform.OS === "web" ? 67 : insets.top + 20, flex: 1 }}>
           <View style={styles.logoWrap}>
             <Text style={styles.logo}>💫</Text>
-            <Text style={styles.appName}>نجيك</Text>
+            <Text style={styles.appName}>لمة</Text>
             <Text style={styles.tagline}>تعارف، تواصل، عيش لحظات لا تُنسى</Text>
           </View>
 

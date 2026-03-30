@@ -22,10 +22,10 @@ interface Ad {
 const ADS_POOL: Ad[] = [
   { id: "ad1", type: "fullscreen", title: "تسوق الآن!", subtitle: "أفضل العروض على الإلكترونيات", cta: "تسوق الآن", image: "https://picsum.photos/400/300?random=101", brand: "نون السعودية" },
   { id: "ad2", type: "fullscreen", title: "رحلتك القادمة", subtitle: "أرخص الأسعار على تذاكر الطيران", cta: "احجز الآن", image: "https://picsum.photos/400/300?random=102", brand: "فلايت نت" },
-  { id: "ad3", type: "rewarded", title: "شاهد إعلاناً", subtitle: "احصل على 10 كوينز مجاناً", cta: "شاهد الآن", image: "https://picsum.photos/400/300?random=103", brand: "نجيك برو", reward: { amount: 10, type: "coins" } },
+  { id: "ad3", type: "rewarded", title: "شاهد إعلاناً", subtitle: "احصل على 10 كوينز مجاناً", cta: "شاهد الآن", image: "https://picsum.photos/400/300?random=103", brand: "لمة برو", reward: { amount: 10, type: "coins" } },
   { id: "ad4", type: "fullscreen", title: "تطبيق VPN الآمن", subtitle: "تصفح بأمان وخصوصية تامة", cta: "جرب مجاناً", image: "https://picsum.photos/400/300?random=104", brand: "سيفزون" },
-  { id: "ad5", type: "rewarded", title: "إعلان قصير", subtitle: "شاهد 30 ثانية واحصل على 5 رسائل مجانية", cta: "شاهد", image: "https://picsum.photos/400/300?random=105", brand: "نجيك+", reward: { amount: 5, type: "messages" } },
-  { id: "ad6", type: "fullscreen", title: "خصم 50% على VIP", subtitle: "ترقية حسابك الآن واستمتع بمميزات حصرية", cta: "ترقية الآن", image: "https://picsum.photos/400/300?random=106", brand: "نجيك VIP" },
+  { id: "ad5", type: "rewarded", title: "إعلان قصير", subtitle: "شاهد 30 ثانية واحصل على 5 رسائل مجانية", cta: "شاهد", image: "https://picsum.photos/400/300?random=105", brand: "لمة+", reward: { amount: 5, type: "messages" } },
+  { id: "ad6", type: "fullscreen", title: "خصم 50% على VIP", subtitle: "ترقية حسابك الآن واستمتع بمميزات حصرية", cta: "ترقية الآن", image: "https://picsum.photos/400/300?random=106", brand: "لمة VIP" },
 ];
 
 interface InterstitialAdProps {

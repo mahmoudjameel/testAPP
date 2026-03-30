@@ -1,4 +1,4 @@
-# Njik (نجيك) — Social/Dating App
+# Njik (لمة) — Social/Dating App
 
 ## Project Overview
 Full-stack Arabic RTL social/dating app with:

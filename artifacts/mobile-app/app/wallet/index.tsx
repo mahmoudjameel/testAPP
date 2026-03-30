@@ -367,7 +367,7 @@ export default function WalletScreen() {
             <View style={styles.adPolicyBox}>
               <Text style={styles.adPolicyTitle}>💼 كيف تعمل الإعلانات؟</Text>
               <Text style={styles.adPolicyText}>
-                تعمل إعلانات نجيك كنظام يشبه جوجل أدسنس لكن بشروط مرنة ومتطلبات أقل.{"\n\n"}
+                تعمل إعلانات لمة كنظام يشبه جوجل أدسنس لكن بشروط مرنة ومتطلبات أقل.{"\n\n"}
                 ✅ إعلانات ملائمة للمحتوى العربي{"\n"}
                 ✅ تحكم كامل في نوع وتوقيت الإعلانات{"\n"}
                 ✅ أرباح مباشرة لصاحب التطبيق{"\n"}

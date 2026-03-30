@@ -146,7 +146,7 @@ export default function DiscoverScreen() {
           <LinearGradient colors={[Colors.primary, Colors.secondary]} style={styles.logoBg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
             <Text style={styles.logoStar}>💫</Text>
           </LinearGradient>
-          <Text style={styles.logoText}>نجيك</Text>
+          <Text style={styles.logoText}>لمة</Text>
         </View>
 
         {/* Notifications */}

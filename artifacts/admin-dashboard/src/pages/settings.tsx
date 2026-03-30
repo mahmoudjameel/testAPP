@@ -88,7 +88,7 @@ export default function SettingsPage() {
 
   const handleReset = () => {
     const defaults = {
-      appName: "نجيك",
+      appName: "لمة",
       appWebsite: "https://njik.sa",
       primaryColor: "333 100% 65%",
       accentColor: "262.1 83.3% 57.8%",
@@ -142,7 +142,7 @@ export default function SettingsPage() {
                 <Input
                   value={localTheme.appName}
                   onChange={e => handleChange("appName", e.target.value)}
-                  placeholder="نجيك"
+                  placeholder="لمة"
                   className="bg-black/30 h-9 text-sm font-bold"
                   dir="rtl"
                 />
@@ -168,7 +168,7 @@ export default function SettingsPage() {
                     <Star className="w-5 h-5 text-white fill-white" />
                   </div>
                   <div>
-                    <p className="font-bold text-white text-sm">{localTheme.appName || "نجيك"}</p>
+                    <p className="font-bold text-white text-sm">{localTheme.appName || "لمة"}</p>
                     <p className="text-[10px] text-muted-foreground">{localTheme.appWebsite}</p>
                   </div>
                 </div>
